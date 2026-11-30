@@ -13,6 +13,7 @@ with `PYTHONPATH=.`, in the environment of `eucaif/environment.yml`.
 | `examples/` | short examples: glitch models, noise Q-transform, scattered light, each version's model inputs |
 | [`vigilant/`](vigilant/README.md) | whitened Virgo glitches for the Vigilant project |
 | `notes/` | LaTeX notes (centred crop, comparison with ggwd production) |
+| [`MILESTONES.md`](MILESTONES.md) | what to take from aframe: the milestones for the MDC and training, and where SAGE already does the rest |
 
 `inspect_dataset.py` summarises and checks the HDF5 files of v1, v2 and the glitch frames:
 `python eucaif/inspect_dataset.py check FILE`.
