@@ -430,6 +430,18 @@ class QTransform(torch.nn.Module):
             peak = m if peak is None else torch.maximum(peak, m)
         return peak
 
+    def _plane_peaks_at(self, X: Tensor, p: int, times: Tensor) -> Tensor:
+        """Loudest tile of plane ``p`` around each of K times, (M, F) -> (M, K): energies once for all times."""
+        groups, _ = self._planes[p]
+        peak = None
+        for name, ntiles in groups:
+            loudest_row = self._group_energy(X, name).amax(dim=-2)        # (M, ntiles): over rows first
+            mask = self._search_mask(ntiles, times, X.device)             # (K, ntiles)
+            zero = torch.zeros((), dtype=loudest_row.dtype, device=loudest_row.device)
+            m = torch.where(mask, loudest_row.unsqueeze(1), zero).amax(dim=-1)   # energies >= 0, as _plane_peak
+            peak = m if peak is None else torch.maximum(peak, m)
+        return peak
+
     def _plane_spectrogram(self, X: Tensor, p: int) -> Tensor:
         """Interpolated spectrogram of plane ``p``: (M, F) -> (M, n_times, n_freqs)."""
         groups, nrows = self._planes[p]
@@ -531,6 +543,39 @@ class QTransform(torch.nn.Module):
             raise ValueError("Input signal contains non-numerical values")
         choice = self._choose_planes(self._fft(x), gps, lead)
         return self.qs[choice.cpu()].reshape(lead)
+
+    def best_q_at(self, x: Tensor, times) -> Tensor:
+        """
+        ``best_q`` around several times of every series, with one FFT and one set of energies per series.
+
+        The same as ``best_q(x, gps=t)`` for each ``t`` of ``times``, but the energies of a plane are computed once
+        and only the search window moves, e.g. for the windows of a frame: K times cost about one ``best_q``.
+
+        Parameters
+        ----------
+        x : Tensor, shape (..., T)
+            Time series (normally whitened), ``T == seq_len``.
+        times : sequence of float or 1-D Tensor, length K
+            Centres (s from the start of the series) of the searches, each within ``+/- search / 2``.
+
+        Returns
+        -------
+        Tensor, shape ``x.shape[:-1] + (K,)``
+            Q of the plane chosen around each time (float64, on the CPU, like ``qs``).
+        """
+        if x.shape[-1] != self.seq_len:
+            raise ValueError(f"Input length {x.shape[-1]} doesn't match seq_len={self.seq_len}")
+        lead = x.shape[:-1]
+        x = x.to(dtype=self.dtype).reshape(-1, self.seq_len)
+        if not torch.isfinite(x.detach()).all():
+            raise ValueError("Input signal contains non-numerical values")
+        times = torch.as_tensor(times, dtype=torch.float64, device="cpu").reshape(-1)
+        # a discrete choice: no gradient, so no autograd graph either
+        with torch.no_grad():
+            X = self._fft(x).detach()
+            peaks = torch.stack([self._plane_peaks_at(X, p, times) for p in range(len(self._planes))])
+            choice = torch.argmax(peaks, dim=0)                          # first maximum, as gwpy
+        return self.qs[choice.cpu()].reshape(*lead, len(times))
 
     # -- invertible tiles ----------------------------------------------------------------------
 

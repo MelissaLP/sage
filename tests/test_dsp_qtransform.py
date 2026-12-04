@@ -85,6 +85,18 @@ def test_best_q_matches_forward(norm):
     assert qt.best_q(x[0, 0]).shape == ()
 
 
+@pytest.mark.parametrize("norm", ["median", False])
+def test_best_q_at_matches_best_q_per_time(norm):
+    """best_q_at, the energies computed once, picks best_q's plane around each time, edges included."""
+    x = torch.tensor(_data())
+    qt = QTransform(FS, T, search=0.3, norm=norm, dtype=torch.float64)
+    times = [0.1, 0.7, 1.2, T / FS - 0.05]
+    q = qt.best_q_at(x, times)
+    assert q.shape == x.shape[:-1] + (len(times),)
+    for k, t in enumerate(times):
+        assert torch.equal(q[..., k], qt.best_q(x, gps=t))
+
+
 def test_float32_and_leading_dims():
     x = torch.tensor(_data())
     out64 = QTransform(FS, T, dtype=torch.float64)(x)
