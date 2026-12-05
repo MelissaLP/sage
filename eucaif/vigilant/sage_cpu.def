@@ -4,6 +4,9 @@
 # changes. Build it in the repo, where the jobs take it from (README.md, "HTCondor"):
 #
 #   apptainer build sage_cpu.sif eucaif/vigilant/sage_cpu.def
+#
+# v2 (with PyCBC) is also on OSDF staging for the OSG jobs of trencadis and gengli:
+#   osdf:///igwn/cit/staging/melissa.lopez/containers/sage_cpu_v2.sif
 Bootstrap: docker
 From: condaforge/miniforge3:24.11.3-0
 
