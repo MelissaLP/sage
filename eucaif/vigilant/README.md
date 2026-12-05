@@ -85,7 +85,7 @@ submitted from `ldas-grid`: gwpy's `TimeSeries.get` finds the `V1Online` frames 
 `GWDATAFIND_SERVER=datafind.ldas.cit:80` (no token needed). Every step is a node of one DAG, with its own submit
 file, and every node is a container job that sees nothing of your home directory: HTCondor transfers its inputs
 (and the image, `~/sage/sage_cpu.sif`) into the job's sandbox and its outputs back to `OUT`. The image (`sage_cpu.def`: Python 3.11, CPU torch,
-gwpy 4, h5py, a frame reader) holds no SAGE, so code changes need no rebuild. The old `anomaly` image is Python 3.9,
+gwpy 4, h5py, a frame reader, PyCBC for named ASDs) holds no SAGE, so code changes need no rebuild. The old `anomaly` image is Python 3.9,
 which SAGE does not run on.
 
 **Jobs don't see your home directory any more.** On the IGWN clusters, jobs no longer read `/home` directly:
