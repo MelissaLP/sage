@@ -1,0 +1,161 @@
+"""
+Simulated detector data with SAGE glitches of known optimal SNR, as frames for Omicron: the first step of
+calibrating Omicron's SNR against SAGE's optimal SNR.
+
+SAGE's glitch populations take their SNR distributions from Gravity Spy, whose SNRs are Omicron's
+(``eucaif/v2/sage_analytic_glitches.yaml``: "like GWForge we use the index for the optimal SNR"). Running
+Omicron, with its O3/O4 production settings, on glitches of known optimal SNR measures how the two relate,
+class by class (``match_triggers.py``).
+
+Data
+----
+- Coloured Gaussian noise of one detector at the production rate (16384 Hz), one ASD: an analytic name, a
+  ``.npy`` on a uniform grid from 0 to fs / 2, or a two-column text file (frequency, ASD) such as O3's
+  measured L1 sensitivity, LIGO-T2000012 ``aligo_O3actual_L1.txt`` (10-5000 Hz; SAGE interpolates it in log
+  and holds its end values outside), in frames of ``--frame-duration`` seconds
+  separated by ``--gap`` seconds without data: each frame's noise is drawn on its own, so no frame
+  boundary lies inside continuous data (pyomicron makes one segment per frame).
+- Glitches of every class of a SAGE population config, ``--per-class`` each, interleaved, one every
+  ``--spacing`` seconds, at least ``--margin`` seconds from a frame's ends; optimal SNRs log-uniform on
+  ``--snr-range`` (not the config's distribution: the calibration needs every SNR equally covered). Each is
+  added exactly as ``GlitchPopulation.inject`` adds glitches (``apply``: SNR against the frame's ASD).
+
+Output (``--out-dir``)
+----------------------
+    frames/<IFO[0]>-<IFO>_SAGE-<gps>-<duration>.gwf   strain, channel ``<IFO>:SAGE-INJ_STRAIN``
+    sage.lcf                                           frame cache for omicron-process (--cache-file)
+    injections.csv                                     gps, class, optimal snr, and every parameter
+    segments.txt                                       the frames' [start, end) GPS
+
+Usage, from the SAGE repo root (in SAGE's CPU image, which writes .gwf with framel):
+
+    apptainer exec sage_cpu_v2.sif env PYTHONPATH=. python3 eucaif/omicron_calibration/make_injections.py \\
+        --out-dir omicron_calibration --per-class 300 --asd aligo_O3actual_L1.txt
+"""
+
+import argparse
+import math
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+import yaml
+
+from sage.data.noise import GlitchPopulation, sample_synthetic_noise
+
+SAMPLE_RATE = 16384.0  # Hz, Omicron's production rate for L1:GDS-CALIB_STRAIN(_CLEAN)
+CHANNEL = "SAGE-INJ_STRAIN"
+DEFAULT_CONFIG = "eucaif/v2/sage_analytic_glitches.yaml"
+
+
+def schedule(classes: list, per_class: int, frame_duration: float, spacing: float, margin: float) -> list:
+    """Return (frame number, time in the frame, class) of every injection: classes interleaved, evenly spaced."""
+    slots = np.arange(margin, frame_duration - margin + 1e-9, spacing)
+    names = [classes[i % len(classes)] for i in range(per_class * len(classes))]
+    return [(i // len(slots), float(slots[i % len(slots)]), name) for i, name in enumerate(names)]
+
+
+def log_uniform_snrs(n: int, snr_range: tuple, generator: torch.Generator) -> torch.Tensor:
+    """Return n optimal SNRs log-uniform on snr_range."""
+    low, high = (math.log(v) for v in snr_range)
+    return torch.exp(low + (high - low) * torch.rand(n, generator=generator, dtype=torch.float64))
+
+
+def frame_events(population: GlitchPopulation, injections: list, detector: str, generator: torch.Generator,
+                 snr_range: tuple) -> list:
+    """Return SAGE events (cls, time, snr, glitch, params) for one frame's injections (time in the frame, class)."""
+    events = []
+    for name in sorted({cls for _, cls in injections}):
+        times = [time for time, cls in injections if cls == name]
+        glitches, params = population.sample(name, len(times), generator=generator, dtype=torch.float64)
+        snrs = log_uniform_snrs(len(times), snr_range, generator)
+        values = {key: value.tolist() for key, value in params.items()}
+        for i, time in enumerate(times):
+            event_params = {key: value[i] for key, value in values.items()}
+            event_params["snr"] = float(snrs[i])
+            events.append(dict(cls=name, detector=detector, time=time, snr=float(snrs[i]), glitch=glitches[i],
+                               params=event_params))
+    return events
+
+
+def load_asd(spec: str):
+    """Return an ASD for sample_synthetic_noise: a name as is, a .npy array, or a text file as (freqs, values)."""
+    if spec.endswith(".npy"):
+        return np.load(spec)
+    if spec.endswith((".txt", ".dat")):
+        frequencies, values = np.loadtxt(spec, unpack=True)
+        return (frequencies, values)
+    return spec
+
+
+def write_frame(path: Path, strain: np.ndarray, gps: float, ifo: str) -> None:
+    """Write one frame of strain (.gwf, or .hdf5 to check without a frame library)."""
+    from gwpy.timeseries import TimeSeries
+
+    name = f"{ifo}:{CHANNEL}"
+    TimeSeries(strain, t0=gps, sample_rate=SAMPLE_RATE, name=name, channel=name).write(str(path))
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", default=DEFAULT_CONFIG, help="SAGE glitch population (its classes)")
+    parser.add_argument("--ifo", default="L1")
+    parser.add_argument("--asd", default="aLIGOZeroDetHighPower",
+                        help="analytic ASD name, a .npy on 0..fs/2, or a two-column text file (frequency, ASD)")
+    parser.add_argument("--per-class", type=int, default=300)
+    parser.add_argument("--snr-range", type=float, nargs=2, default=(5.0, 200.0))
+    parser.add_argument("--frame-duration", type=float, default=1024.0)
+    parser.add_argument("--gap", type=float, default=64.0, help="s without data between frames")
+    parser.add_argument("--spacing", type=float, default=16.0, help="s between injections")
+    parser.add_argument("--margin", type=float, default=96.0, help="s kept free at each frame end")
+    parser.add_argument("--gps-start", type=float, default=1400000000.0, help="a made-up GPS time")
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--format", choices=("gwf", "hdf5"), default="gwf", help="hdf5: only to check, no framel")
+    return parser.parse_args()
+
+
+def main():
+    args = parse_args()
+    config = yaml.safe_load(Path(args.config).read_text())
+    config["detectors"] = [args.ifo]
+    for c in config["classes"].values():                     # rates are not used here: one detector's numbers
+        if isinstance(c.get("rate"), dict):
+            c["rate"] = c["rate"].get(args.ifo, 0.0)
+    population = GlitchPopulation(config, sample_rate=SAMPLE_RATE)
+    classes = list(config["classes"])
+    asd_spec = load_asd(args.asd)
+    plan = schedule(classes, args.per_class, args.frame_duration, args.spacing, args.margin)
+    n_frames = plan[-1][0] + 1
+    out = Path(args.out_dir)
+    (out / "frames").mkdir(parents=True, exist_ok=True)
+    generator = torch.Generator().manual_seed(args.seed)
+    rows, cache, segments = [], [], []
+    for frame in range(n_frames):
+        gps = args.gps_start + frame * (args.frame_duration + args.gap)
+        noise, asd = sample_synthetic_noise(args.frame_duration, [asd_spec], detectors=1, batch=1,
+                                            sample_rate=SAMPLE_RATE, seed=args.seed * 100003 + frame,
+                                            is_asd=True, dtype=torch.float64)
+        noise = torch.as_tensor(noise, dtype=torch.float64).reshape(1, 1, -1)
+        asd = torch.as_tensor(asd, dtype=torch.float64).reshape(-1)
+        injections = [(time, cls) for number, time, cls in plan if number == frame]
+        events = frame_events(population, injections, args.ifo, generator, tuple(args.snr_range))
+        strain = population.apply(noise, asd, [events]).reshape(-1).numpy()
+        name = f"{args.ifo[0]}-{args.ifo}_SAGE-{int(gps)}-{int(args.frame_duration)}.{args.format}"
+        write_frame(out / "frames" / name, strain, gps, args.ifo)
+        cache.append(f"file:{(out / 'frames' / name).resolve()}")
+        segments.append((gps, gps + args.frame_duration))
+        for e in events:
+            rows.append(dict(gps=gps + e["time"], frame=frame, cls=e["cls"], optimal_snr=e["snr"],
+                             **{k: v for k, v in e["params"].items() if k != "snr"}))
+        print(f"frame {frame + 1}/{n_frames}: GPS {int(gps)}, {len(events)} glitches", flush=True)
+    pd.DataFrame(rows).sort_values("gps").to_csv(out / "injections.csv", index=False)
+    (out / "sage.lcf").write_text("\n".join(cache) + "\n")
+    np.savetxt(out / "segments.txt", np.array(segments), fmt="%.1f", header="start end (GPS)")
+    print(f"{len(rows)} glitches in {n_frames} frames of {args.frame_duration:g} s; GPS {segments[0][0]:.0f}-"
+          f"{segments[-1][1]:.0f}: --gps for omicron-process")
+
+
+if __name__ == "__main__":
+    main()

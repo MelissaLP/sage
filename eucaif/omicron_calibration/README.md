@@ -1,0 +1,18 @@
+# Omicron SNR against SAGE's optimal SNR
+
+On `ldas-grid` (CIT), with SAGE's `eucaif` branch in `~/sage`:
+
+```
+mkdir -p ~/GANs/omicron_calibration/logs
+curl -fL -o ~/GANs/omicron_calibration/aligo_O3actual_L1.txt https://dcc.ligo.org/public/0165/T2000012/001/aligo_O3actual_L1.txt
+cd ~/sage/eucaif/omicron_calibration
+
+# 1. simulated frames (start with per_class=10, then 300 in a new folder)
+condor_submit run=$HOME/GANs/omicron_calibration per_class=10 make_injections.sub
+
+# 2. Omicron: prepares the DAG and prints the command that submits it
+bash launch_omicron.sh ~/GANs/omicron_calibration
+
+# 3. match the triggers (igwn environment)
+bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_calibration; python eucaif/omicron_calibration/match_triggers.py $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results'
+```

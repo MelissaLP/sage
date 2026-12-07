@@ -1,0 +1,38 @@
+# HTCondor: the simulated frames for Omicron (make_injections.py), one job in SAGE's CPU image. From ldas-grid
+# (CIT), see README.md. run: the folder for the data, which must hold logs/ and the ASD aligo_O3actual_L1.txt.
+#
+#   condor_submit run=$HOME/GANs/omicron_calibration per_class=300 make_injections.sub
+#
+# out: <run>/injections/ (frames/, injections.csv, segments.txt). Its sage.lcf has the job's own paths:
+# launch_omicron.sh writes the right one.
+
+SAGE               = $ENV(HOME)/sage
+
+universe           = container
+# the local image, as in vigilant/prep.sub: no token (ldas-grid refused a token request for that image)
+container_image    = $(SAGE)/sage_cpu.sif
+
+executable          = /opt/conda/envs/sage/bin/python
+transfer_executable = False
+arguments           = "make_injections.py --config sage_analytic_glitches.yaml --asd aligo_O3actual_L1.txt --per-class $(per_class) --out-dir injections"
+environment         = "PYTHONPATH=. OMP_NUM_THREADS=1"
+
+initialdir              = $(run)
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(SAGE)/sage, $(SAGE)/eucaif/omicron_calibration/make_injections.py, $(SAGE)/eucaif/v2/sage_analytic_glitches.yaml, aligo_O3actual_L1.txt
+transfer_output_files   = injections
+
+requirements   = (Arch == "X86_64")
+output         = logs/make_injections.out
+error          = logs/make_injections.err
+log            = logs/make_injections.log
+request_cpus   = 1
+# 256 s frames peaked at 1.7 GB, so about 7 GB for 1024 s
+request_memory = 16GB
+# 300 per class: 46 frames of 134 MB, and the image
+request_disk   = 12GB
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+queue
