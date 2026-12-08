@@ -14,13 +14,13 @@ container_image    = $(SAGE)/sage_cpu.sif
 
 executable          = /opt/conda/envs/sage/bin/python
 transfer_executable = False
-arguments           = "make_injections.py --config sage_analytic_glitches.yaml --asd aligo_O3actual_L1.txt --per-class $(per_class) --out-dir injections"
+arguments           = "make_injections.py --config sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class $(per_class) --out-dir injections"
 environment         = "PYTHONPATH=. OMP_NUM_THREADS=1"
 
 initialdir              = $(run)
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = $(SAGE)/sage, $(SAGE)/eucaif/omicron_calibration/make_injections.py, $(SAGE)/eucaif/v2/sage_analytic_glitches.yaml, aligo_O3actual_L1.txt
+transfer_input_files    = $(SAGE)/sage, $(SAGE)/eucaif/omicron_calibration/make_injections.py, $(SAGE)/eucaif/glitch_frames/sage_analytic_glitches_dense.yaml, aligo_O3actual_L1.txt
 transfer_output_files   = injections
 
 requirements   = (Arch == "X86_64")

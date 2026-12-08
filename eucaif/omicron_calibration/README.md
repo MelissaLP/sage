@@ -1,6 +1,6 @@
 # Omicron SNR against SAGE's optimal SNR
 
-On `ldas-grid` (CIT), with SAGE's `eucaif` branch in `~/sage`:
+On `ldas-grid` (Livingston: the CIT jobs stayed on hold), with SAGE's `eucaif` branch in `~/sage`:
 
 ```
 mkdir -p ~/GANs/omicron_calibration/logs
@@ -14,5 +14,5 @@ condor_submit run=$HOME/GANs/omicron_calibration per_class=10 make_injections.su
 bash launch_omicron.sh ~/GANs/omicron_calibration
 
 # 3. match the triggers (igwn environment)
-bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_calibration; python eucaif/omicron_calibration/match_triggers.py $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results'
+bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_calibration; python eucaif/omicron_calibration/match_triggers.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results'
 ```
