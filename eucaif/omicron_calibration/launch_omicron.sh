@@ -59,7 +59,7 @@ omicron-process GW \
 
 # pyomicron starts at 1 GB, and removes idle jobs that used 7 GB
 sed -i -E "s/7G/7000/g; s/MemoryUsage *>= *7000/MemoryUsage >= $MEMORY/g" "$CONDOR"/*.sub
-sed -i -E "s/^ *request_memory *=.*/request_memory = $MEMORY/I" "$CONDOR"/omicron*.sub
+sed -i -E "s/^ *request_memory *=.*/request_memory = $MEMORY/I" "$CONDOR/run_omicron_wrapper.sub"
 grep -iH request_memory "$CONDOR"/*.sub
 echo
 echo "Ready. Submit with:"
