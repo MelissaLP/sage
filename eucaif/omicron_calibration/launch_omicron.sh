@@ -10,6 +10,7 @@ RUN=$(cd "${1:?usage: launch_omicron.sh <run folder>}" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
 IGWN=/cvmfs/software.igwn.org/conda
 OUT=$RUN/omicron
+MEMORY=32000  # MB, for the Omicron jobs
 CONDOR=$OUT/condor
 mkdir -p "$OUT"
 
@@ -51,12 +52,15 @@ omicron-process GW \
     --condor-command "environment = \"PATH=$IGWN/envs/igwn/bin:/usr/bin:/bin CPATH= CPLUS_INCLUDE_PATH= C_INCLUDE_PATH= HDF5_USE_FILE_LOCKING=FALSE MPLCONFIGDIR=/tmp/melissa.lopez/matplotlib\"" \
     --condor-command "use_x509userproxy=False" \
     --condor-command "use_oauth_services = scitokens" \
-    --condor-command "periodic_remove=(JobStatus == 1) && (MemoryUsage >= 7000)" \
+    --condor-command "periodic_remove=(JobStatus == 1) && (MemoryUsage >= $MEMORY)" \
     --condor-command 'requirements = (Arch == "X86_64") && (Microarch >= "x86_64-v3")' \
     --executable "$RUN/run_omicron_wrapper.sh" \
     --no-submit
 
-sed -i 's/7G/7000/g' "$CONDOR"/*.sub
+# pyomicron starts at 1 GB, and removes idle jobs that used 7 GB
+sed -i -E "s/7G/7000/g; s/MemoryUsage *>= *7000/MemoryUsage >= $MEMORY/g" "$CONDOR"/*.sub
+sed -i -E "s/^ *request_memory *=.*/request_memory = $MEMORY/I" "$CONDOR"/omicron*.sub
+grep -iH request_memory "$CONDOR"/*.sub
 echo
 echo "Ready. Submit with:"
 echo "  condor_submit_dag $(ls "$CONDOR"/*.dag | head -n 1)"
