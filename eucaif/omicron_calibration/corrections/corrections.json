@@ -1,0 +1,99 @@
+{
+ "median_eta": 0.9536490332700975,
+ "classes": {
+  "Blip": {
+   "measured_no_cut": 0.8075000000000001,
+   "eta": 0.8881647961481042,
+   "constant": 0.807
+  },
+  "GaussianBlip": {
+   "measured_no_cut": 0.88,
+   "eta": 0.905721051351708,
+   "constant": 0.885,
+   "parameter_table": {
+    "parameter": "tau",
+    "points": [
+     [
+      0.01164,
+      0.896
+     ],
+     [
+      0.01758,
+      0.892
+     ],
+     [
+      0.02024,
+      0.894
+     ],
+     [
+      0.02434,
+      0.893
+     ],
+     [
+      0.03095,
+      0.886
+     ],
+     [
+      0.03728,
+      0.858
+     ],
+     [
+      0.04486,
+      0.828
+     ]
+    ]
+   }
+  },
+  "KoiFish": {
+   "measured_no_cut": 0.855,
+   "eta": 0.9164297651493175,
+   "constant": 0.855
+  },
+  "Ringdown": {
+   "measured_no_cut": 0.88,
+   "eta": 0.9791499822867463,
+   "constant": 0.88
+  },
+  "ScatteredLight": {
+   "measured_no_cut": 0.64,
+   "eta": 1.0049760879486562,
+   "constant": 0.64
+  },
+  "SineGaussian": {
+   "measured_no_cut": 0.9524999999999999,
+   "eta": 0.9561147463636913,
+   "constant": 0.952
+  },
+  "Tomte": {
+   "measured_no_cut": 0.92,
+   "eta": 0.9511833201765039,
+   "constant": 0.92
+  },
+  "WhiteNoiseBurst": {
+   "measured_no_cut": 0.5075000000000001,
+   "eta": 1.0183957735091884,
+   "constant": 0.508,
+   "parameter_table": {
+    "parameter": "tau",
+    "points": [
+     [
+      0.001859,
+      0.619
+     ],
+     [
+      0.002346,
+      0.596
+     ],
+     [
+      0.004717,
+      0.498
+     ],
+     [
+      0.007654,
+      0.485
+     ]
+    ]
+   }
+  }
+ }
+}

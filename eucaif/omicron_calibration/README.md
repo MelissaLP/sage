@@ -16,3 +16,14 @@ bash launch_omicron.sh ~/GANs/omicron_calibration
 # 3. match the triggers (igwn environment)
 bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_calibration; python eucaif/omicron_calibration/match_triggers.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results'
 ```
+
+Then, on any machine with SAGE (`corrections/` keeps the inputs and outputs of the last fit):
+
+```
+# 4. r predicted by one ideal tile, with and without the 10 Hz cut (~1 h on a laptop for 60 per class)
+python eucaif/omicron_calibration/tile_ratio.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class 60 --out tile_ratio.csv
+# 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of sage/data/noise/OMICRON_SNR.md
+python eucaif/omicron_calibration/fit_corrections.py tile_ratio.csv results/calibration.json --out-dir corrections
+```
+
+The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 6.

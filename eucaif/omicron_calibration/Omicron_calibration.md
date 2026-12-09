@@ -88,7 +88,10 @@ WhiteNoiseBurst. These are also trencadis's worst classes, so it may do better o
 
 ## Next
 
+The model of these ratios, the corrections and how SAGE applies them: `sage/data/noise/OMICRON_SNR.md`.
+
 1. Find the missing quarter (Limitations 1).
-2. Compare duration, bandwidth, $Q$ and frequencies too, for gengli 2.
-3. Apply it to SAGE's populations, drawing $r$ from each class's measured values. Not during trencadis's phase 1: it
+2. Run the check of the corrections (`OMICRON_SNR.md`, Section 6).
+3. Compare duration, bandwidth, $Q$ and frequencies too, for gengli 2.
+4. Apply it to SAGE's populations, drawing $r$ from each class's measured values. Not during trencadis's phase 1: it
    would change the data between models.

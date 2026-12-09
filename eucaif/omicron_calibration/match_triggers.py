@@ -10,6 +10,10 @@ injected, measures how often a match is noise: the contamination, worst for the 
 Per class: the share of injections found, per optimal-SNR bin; for those found, the median and 16-84 % range of
 Omicron SNR / optimal SNR per bin, and a power law Omicron SNR = a * optimal SNR**b (least squares in log-log).
 
+``--reference omicron_snr_target`` (the check of a correction, make_injections.py --omicron-target): the SNR
+everything is compared with is the Omicron SNR each glitch should have, so the ratios should be 1. The columns keep
+their names (``optimal_snr`` then holds the target; the true optimal SNR is kept as ``true_optimal_snr``).
+
 Output (``--out-dir``): matched.csv (every injection, with its trigger if found), calibration.json, and
 calibration.png.
 
@@ -120,6 +124,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("triggers", nargs="+", help="Omicron HDF5 trigger files (globs allowed)")
     parser.add_argument("--config", default=DEFAULT_CONFIG, help="the population (each class's glitch duration)")
     parser.add_argument("--min-window", type=float, default=0.25, help="s, least matching window")
+    parser.add_argument("--reference", default="optimal_snr",
+                        help="injections.csv column to compare Omicron's SNR with (omicron_snr_target: the check)")
     parser.add_argument("--out-dir", required=True)
     return parser.parse_args()
 
@@ -129,6 +135,10 @@ def main():
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     injections = pd.read_csv(args.injections)
+    if args.reference != "optimal_snr":                      # compare with the target: the rest stays as it is
+        injections["true_optimal_snr"] = injections["optimal_snr"]
+        injections["optimal_snr"] = injections[args.reference]
+        print(f"reference: {args.reference} (in the optimal_snr columns)")
     triggers = read_triggers(args.triggers)
     durations = {name: c["duration"] for name, c in yaml.safe_load(Path(args.config).read_text())["classes"].items()}
     windows = np.array([max(args.min_window, durations[cls] / 2) for cls in injections["cls"]])

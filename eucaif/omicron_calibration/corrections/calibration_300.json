@@ -1,0 +1,466 @@
+{
+ "Blip": {
+  "found": 0.75,
+  "contamination": 0.15,
+  "power_law": {
+   "a": 0.84,
+   "b": 0.99
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 0.87,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.79,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.8,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.79,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.84,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.8,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "GaussianBlip": {
+  "found": 0.73,
+  "contamination": 0.25,
+  "power_law": {
+   "a": 1.01,
+   "b": 0.91
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 0.96,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.81,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.89,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.91,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.83,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.89,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "KoiFish": {
+  "found": 0.73,
+  "contamination": 0.15,
+  "power_law": {
+   "a": 0.95,
+   "b": 0.97
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 1.0,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.86,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.86,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.86,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.84,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.86,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "Ringdown": {
+  "found": 0.76,
+  "contamination": 0.27,
+  "power_law": {
+   "a": 0.93,
+   "b": 0.99
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 0.93,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.89,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.89,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.87,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.88,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.88,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "ScatteredLight": {
+  "found": 0.76,
+  "contamination": 0.56,
+  "power_law": {
+   "a": 0.8,
+   "b": 0.95
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 0.85,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.67,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.64,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.64,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.66,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.62,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "SineGaussian": {
+  "found": 0.77,
+  "contamination": 0.3,
+  "power_law": {
+   "a": 0.99,
+   "b": 0.99
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 1.01,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.96,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.96,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.95,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.95,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.95,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "Tomte": {
+  "found": 0.77,
+  "contamination": 0.25,
+  "power_law": {
+   "a": 0.99,
+   "b": 0.98
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 1.01,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.94,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.92,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.92,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.92,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.92,
+    "ratio_16_84": null
+   }
+  ]
+ },
+ "WhiteNoiseBurst": {
+  "found": 0.71,
+  "contamination": 0.25,
+  "power_law": {
+   "a": 0.75,
+   "b": 0.91
+  },
+  "bins": [
+   {
+    "optimal_snr": [
+     5.0,
+     8.0
+    ],
+    "ratio_median": 0.71,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     8.0,
+     12.0
+    ],
+    "ratio_median": 0.59,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     12.0,
+     20.0
+    ],
+    "ratio_median": 0.55,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     20.0,
+     40.0
+    ],
+    "ratio_median": 0.5,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     40.0,
+     80.0
+    ],
+    "ratio_median": 0.5,
+    "ratio_16_84": null
+   },
+   {
+    "optimal_snr": [
+     80.0,
+     200.0
+    ],
+    "ratio_median": 0.48,
+    "ratio_16_84": null
+   }
+  ]
+ }
+}

@@ -19,12 +19,17 @@ Data
   ``--spacing`` seconds, at least ``--margin`` seconds from a frame's ends; optimal SNRs log-uniform on
   ``--snr-range`` (not the config's distribution: the calibration needs every SNR equally covered). Each is
   added exactly as ``GlitchPopulation.inject`` adds glitches (``apply``: SNR against the frame's ASD).
+  ``--f-low``: the glitch is band-limited above it before its SNR is set, as the training datasets do
+  (``glitch_f_low``); without it the SNR also counts what lies below Omicron's 10 Hz.
+- ``--omicron-target`` (the check of a correction): the log-uniform SNRs are the Omicron SNRs the glitches should
+  have, and each is injected at the optimal SNR target / r, with r from its class's ``omicron_ratio`` in the
+  config (1 without it). injections.csv then also has ``omicron_snr_target``.
 
 Output (``--out-dir``)
 ----------------------
     frames/<IFO[0]>-<IFO>_SAGE-<gps>-<duration>.gwf   strain, channel ``<IFO>:SAGE-INJ_STRAIN``
     sage.lcf                                           frame cache for omicron-process (--cache-file)
-    injections.csv                                     gps, class, optimal snr, and every parameter
+    injections.csv                                     gps, class, optimal snr (and omicron_snr_target), every parameter
     segments.txt                                       the frames' [start, end) GPS
 
 Usage, from the SAGE repo root (in SAGE's CPU image, which writes .gwf with framel):
@@ -63,13 +68,17 @@ def log_uniform_snrs(n: int, snr_range: tuple, generator: torch.Generator) -> to
 
 
 def frame_events(population: GlitchPopulation, injections: list, detector: str, generator: torch.Generator,
-                 snr_range: tuple) -> list:
+                 snr_range: tuple, omicron_target: bool = False) -> list:
     """Return SAGE events (cls, time, snr, glitch, params) for one frame's injections (time in the frame, class)."""
     events = []
     for name in sorted({cls for _, cls in injections}):
         times = [time for time, cls in injections if cls == name]
         glitches, params = population.sample(name, len(times), generator=generator, dtype=torch.float64)
+        params.pop("snr_omicron", None)                     # the config's SNR draws are not used here
         snrs = log_uniform_snrs(len(times), snr_range, generator)
+        if omicron_target:                                  # the SNRs are Omicron's: inject the optimal ones
+            params["omicron_snr_target"] = snrs.clone()
+            snrs = snrs / population.omicron_ratio(name, params)
         values = {key: value.tolist() for key, value in params.items()}
         for i, time in enumerate(times):
             event_params = {key: value[i] for key, value in values.items()}
@@ -105,6 +114,9 @@ def parse_args() -> argparse.Namespace:
                         help="analytic ASD name, a .npy on 0..fs/2, or a two-column text file (frequency, ASD)")
     parser.add_argument("--per-class", type=int, default=300)
     parser.add_argument("--snr-range", type=float, nargs=2, default=(5.0, 200.0))
+    parser.add_argument("--f-low", type=float, help="Hz: band-limit the glitches above it before setting their SNR")
+    parser.add_argument("--omicron-target", action="store_true",
+                        help="the SNRs are Omicron's targets; inject target / omicron_ratio (the config's)")
     parser.add_argument("--frame-duration", type=float, default=1024.0)
     parser.add_argument("--gap", type=float, default=64.0, help="s without data between frames")
     parser.add_argument("--spacing", type=float, default=16.0, help="s between injections")
@@ -140,8 +152,8 @@ def main():
         noise = torch.as_tensor(noise, dtype=torch.float64).reshape(1, 1, -1)
         asd = torch.as_tensor(asd, dtype=torch.float64).reshape(-1)
         injections = [(time, cls) for number, time, cls in plan if number == frame]
-        events = frame_events(population, injections, args.ifo, generator, tuple(args.snr_range))
-        strain = population.apply(noise, asd, [events]).reshape(-1).numpy()
+        events = frame_events(population, injections, args.ifo, generator, tuple(args.snr_range), args.omicron_target)
+        strain = population.apply(noise, asd, [events], f_low=args.f_low).reshape(-1).numpy()
         name = f"{args.ifo[0]}-{args.ifo}_SAGE-{int(gps)}-{int(args.frame_duration)}.{args.format}"
         write_frame(out / "frames" / name, strain, gps, args.ifo)
         cache.append(f"file:{(out / 'frames' / name).resolve()}")

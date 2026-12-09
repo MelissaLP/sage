@@ -38,6 +38,21 @@ Documentation:
     Parameters listed in a class's ``log_uniform`` are drawn log-uniformly on their range (as
     GWForge draws f0); the others uniformly.
 
+    Omicron's SNR (optional ``omicron_ratio``): Gravity Spy's SNRs, from which the SNR distributions come, are
+    Omicron's, the SNR of its loudest tile, and that is only a share r <= 1 of the optimal SNR, set by the glitch's
+    shape (``OMICRON_SNR.md``). With ``omicron_ratio`` in a class, its ``snr_range`` and ``snr_index`` describe
+    Omicron's SNR, and each glitch is injected at the optimal SNR snr_omicron / r. ``params`` then carries both:
+    ``snr`` (optimal, the one injected) and ``snr_omicron``. r is a number, or a table against one of the
+    class's parameters, interpolated linearly in log(parameter) (in the parameter itself with ``log: false``) and
+    held constant beyond its ends::
+
+        omicron_ratio: 0.95
+        omicron_ratio: {parameter: tau, points: [[1.0e-4, 0.62], [1.0e-3, 0.52], [1.0e-2, 0.45]]}
+
+    r depends on what the optimal SNR counts: the values in ``OMICRON_SNR.md`` are for glitches band-limited
+    above 10 Hz before their SNR is set (``f_low=10`` in ``apply``, ``glitch_f_low`` in the dataset configs).
+    Without the key nothing changes: ``snr`` is the optimal SNR drawn from ``snr_range``.
+
     Dense mode (DeepExtractor's training data: 1-30 glitches of random types per 2 s sample): with
     ``glitches_per_segment: [low, high]`` at the top of the config, a segment of a detector gets
     glitches with probability ``segment_probability`` (default 1), then a number uniform in
@@ -62,7 +77,7 @@ GENERATORS = dict(ANALYTIC_GLITCHES, gengli_glitch=gengli_glitch)
 # (Antiglitch, ArchEnemy, McGAN define them there), gengli's GAN blips are whitened glitches
 REPRESENTATION = dict({name: "strain" for name in ANALYTIC_GLITCHES}, gengli_glitch="whitened")
 CLASS_KEYS = {"generator", "rate", "weight", "snr_range", "snr_index", "phases", "duration", "log_uniform",
-              "representation"}
+              "representation", "omicron_ratio"}
 PHASED = {"sine_gaussian", "ringdown", "antiglitch_glitch"}
 
 
@@ -74,6 +89,24 @@ def power_law_snr(n: int, snr_range, snr_index: float, generator: torch.Generato
         return low * (high / low) ** u
     k = 1.0 - snr_index
     return (low ** k + u * (high ** k - low ** k)) ** (1.0 / k)
+
+
+def _check_omicron_ratio(name: str, ratio) -> None:
+    """Raise if a class's ``omicron_ratio`` is neither a number in (0, 1] nor a valid table."""
+    if isinstance(ratio, (int, float)):
+        if not 0 < ratio <= 1:
+            raise ValueError(f"{name}: omicron_ratio must be in (0, 1] (Omicron's SNR can't exceed the optimal one)")
+        return
+    if not isinstance(ratio, dict) or set(ratio) - {"parameter", "points", "log"} or "parameter" not in ratio:
+        raise ValueError(f"{name}: omicron_ratio must be a number or {{parameter, points[, log]}}, got {ratio!r}")
+    points = ratio.get("points", [])
+    if len(points) < 2 or any(len(point) != 2 for point in points):
+        raise ValueError(f"{name}: omicron_ratio needs at least two [parameter value, ratio] points")
+    values = [float(point[0]) for point in points]
+    if any(b <= a for a, b in zip(values, values[1:])) or (ratio.get("log", True) and values[0] <= 0):
+        raise ValueError(f"{name}: omicron_ratio's parameter values must increase (and be > 0 in log)")
+    if not all(0 < float(point[1]) <= 1 for point in points):
+        raise ValueError(f"{name}: omicron_ratio's ratios must be in (0, 1]")
 
 
 class GlitchPopulation:
@@ -139,6 +172,8 @@ class GlitchPopulation:
         if not 0 < low < high:
             raise ValueError(f"{name}: snr_range must be 0 < low < high, got {c['snr_range']}")
         c.setdefault("snr_index", 1.0)
+        if "omicron_ratio" in c:
+            _check_omicron_ratio(name, c["omicron_ratio"])
         if c.setdefault("duration", 1.0) <= 0:
             raise ValueError(f"{name}: duration must be positive")
         # [low, high] -> (low, high) ranges for the generators
@@ -192,9 +227,31 @@ class GlitchPopulation:
         glitch, params = GENERATORS[gen](n, self.sample_rate, duration=c["duration"], generator=generator,
                                          dtype=dtype, device=device, return_params=True, **kwargs)
         params["snr"] = power_law_snr(n, c["snr_range"], c["snr_index"], generator).to(device)
+        if "omicron_ratio" in c:                                  # the drawn SNR is Omicron's: inject the optimal one
+            params["snr_omicron"] = params["snr"]
+            params["snr"] = params["snr"] / self.omicron_ratio(name, params)
         if phase is not None:
             params["phase"] = phase.to(device)
         return glitch, params
+
+    def omicron_ratio(self, name: str, params: dict) -> Tensor:
+        """Omicron SNR / optimal SNR of each glitch of class ``name``, from its ``params`` (1 without
+        ``omicron_ratio``)."""
+        ratio = self.classes[name].get("omicron_ratio", 1.0)
+        n = len(next(iter(params.values())))
+        device = next(iter(params.values())).device
+        if isinstance(ratio, (int, float)):
+            return torch.full((n,), float(ratio), dtype=torch.float64, device=device)
+        x = params[ratio["parameter"]].to(torch.float64)
+        knots = torch.tensor([float(point[0]) for point in ratio["points"]], dtype=torch.float64, device=device)
+        values = torch.tensor([float(point[1]) for point in ratio["points"]], dtype=torch.float64, device=device)
+        if ratio.get("log", True):
+            x, knots = torch.log(x), torch.log(knots)
+        x = x.clamp(float(knots[0]), float(knots[-1]))           # held constant beyond the table's ends
+        right = torch.searchsorted(knots, x).clamp(1, len(knots) - 1)
+        left = right - 1
+        weight = (x - knots[left]) / (knots[right] - knots[left])
+        return values[left] + weight * (values[right] - values[left])
 
     def _counts(self, segment_duration: float, detector, generator) -> list:
         """Number of glitches of each class in one segment of one detector."""

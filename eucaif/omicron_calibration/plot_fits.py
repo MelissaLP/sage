@@ -63,6 +63,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("calibration", help="calibration.json of match_triggers.py")
     parser.add_argument("--matched", help="matched.csv of match_triggers.py, to draw every found glitch")
+    parser.add_argument("--x-label", default="optimal SNR (SAGE)",
+                        help="e.g. 'target Omicron SNR' for match_triggers.py --reference omicron_snr_target")
     parser.add_argument("--out", required=True)
     args = parser.parse_args()
     summary = json.loads(Path(args.calibration).read_text())
@@ -82,9 +84,9 @@ def main() -> None:
         for side in ("left", "bottom"):
             axis.spines[side].set_color("#bbbbbb")
     for axis in axes[1]:
-        axis.set_xlabel("optimal SNR (SAGE)", fontsize=9, color=INK)
+        axis.set_xlabel(args.x_label, fontsize=9, color=INK)
     for axis in axes[:, 0]:
-        axis.set_ylabel("Omicron SNR / optimal SNR", fontsize=9, color=INK)
+        axis.set_ylabel(f"Omicron SNR / {args.x_label.split(' (')[0]}", fontsize=9, color=INK)
 
     handles = [
         plt.Line2D([], [], color=BLUE, marker="o", ls="", ms=6, label="median per SNR bin (16-84 %)"),

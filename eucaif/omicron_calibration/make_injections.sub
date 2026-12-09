@@ -3,10 +3,16 @@
 #
 #   condor_submit run=$HOME/GANs/omicron_calibration per_class=300 make_injections.sub
 #
+# The check of a correction (OMICRON_SNR.md): another config, relative to SAGE's repository, and options:
+#   condor_submit run=$HOME/GANs/omicron_check per_class=300 config=eucaif/omicron_calibration/sage_dense_omicron.yaml \
+#       "options=--f-low 10 --omicron-target" make_injections.sub
+#
 # out: <run>/injections/ (frames/, injections.csv, segments.txt). Its sage.lcf has the job's own paths:
 # launch_omicron.sh writes the right one.
 
 SAGE               = $ENV(HOME)/sage
+config             = $(config:eucaif/glitch_frames/sage_analytic_glitches_dense.yaml)
+options            = $(options:)
 
 universe           = container
 # the local image, as in vigilant/prep.sub: no token (ldas-grid refused a token request for that image)
@@ -14,13 +20,13 @@ container_image    = $(SAGE)/sage_cpu.sif
 
 executable          = /opt/conda/envs/sage/bin/python
 transfer_executable = False
-arguments           = "make_injections.py --config sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class $(per_class) --out-dir injections"
+arguments           = "make_injections.py --config $Fnx(config) --asd aligo_O3actual_L1.txt --per-class $(per_class) --out-dir injections $(options)"
 environment         = "PYTHONPATH=. OMP_NUM_THREADS=1"
 
 initialdir              = $(run)
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = $(SAGE)/sage, $(SAGE)/eucaif/omicron_calibration/make_injections.py, $(SAGE)/eucaif/glitch_frames/sage_analytic_glitches_dense.yaml, aligo_O3actual_L1.txt
+transfer_input_files    = $(SAGE)/sage, $(SAGE)/eucaif/omicron_calibration/make_injections.py, $(SAGE)/$(config), aligo_O3actual_L1.txt
 transfer_output_files   = injections
 
 requirements   = (Arch == "X86_64")

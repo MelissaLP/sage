@@ -463,3 +463,28 @@ def test_population_gengli_class():
     glitch, params = pop.sample("GengliBlip", 2, torch.Generator().manual_seed(0))
     assert glitch.shape == (2, 2048)
     torch.testing.assert_close(params["t0"], torch.full((2,), 0.25, dtype=torch.float64))
+
+
+def test_population_omicron_ratio():
+    """With omicron_ratio, the drawn SNR is Omicron's and the optimal SNR is it divided by r."""
+    base = {"generator": "white_noise_burst", "tau": [1e-4, 1e-2], "log_uniform": ["tau"], "snr_range": [5.0, 100.0],
+            "duration": 1.0}
+    table = {"parameter": "tau", "points": [[1e-4, 0.8], [1e-2, 0.4]]}
+    pop = GlitchPopulation({"sample_rate": 2048.0, "classes": {
+        "Plain": dict(base), "Constant": dict(base, omicron_ratio=0.5), "Table": dict(base, omicron_ratio=table)}})
+    _, plain = pop.sample("Plain", 50, torch.Generator().manual_seed(2), dtype=torch.float64)
+    assert "snr_omicron" not in plain
+    _, constant = pop.sample("Constant", 50, torch.Generator().manual_seed(2), dtype=torch.float64)
+    torch.testing.assert_close(constant["snr_omicron"], plain["snr"])        # the same draws as without the key
+    torch.testing.assert_close(constant["snr"], 2 * plain["snr"])
+    _, tabled = pop.sample("Table", 200, torch.Generator().manual_seed(3), dtype=torch.float64)
+    ratio = tabled["snr_omicron"] / tabled["snr"]
+    expected = 0.8 - 0.4 * torch.log(tabled["tau"] / 1e-4) / math.log(100)  # linear in log(tau)
+    torch.testing.assert_close(ratio, expected)
+    # held at the ends
+    ends = pop.omicron_ratio("Table", {"tau": torch.tensor([1e-6, 1.0], dtype=torch.float64)})
+    torch.testing.assert_close(ends, torch.tensor([0.8, 0.4], dtype=torch.float64))
+    for bad in (1.2, 0.0, {"parameter": "tau", "points": [[1e-2, 0.5], [1e-4, 0.6]]},
+                {"parameter": "tau", "points": [[1e-4, 0.5]]}, {"points": [[1e-4, 0.5], [1e-2, 0.6]]}):
+        with pytest.raises(ValueError):
+            GlitchPopulation({"sample_rate": 2048.0, "classes": {"Bad": dict(base, omicron_ratio=bad)}})

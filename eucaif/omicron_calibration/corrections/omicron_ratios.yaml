@@ -1,0 +1,35 @@
+omicron_ratio:
+  Blip: 0.807
+  GaussianBlip:
+    parameter: tau
+    points:
+    - - 0.01164
+      - 0.896
+    - - 0.01758
+      - 0.892
+    - - 0.02024
+      - 0.894
+    - - 0.02434
+      - 0.893
+    - - 0.03095
+      - 0.886
+    - - 0.03728
+      - 0.858
+    - - 0.04486
+      - 0.828
+  KoiFish: 0.855
+  Ringdown: 0.88
+  ScatteredLight: 0.64
+  SineGaussian: 0.952
+  Tomte: 0.92
+  WhiteNoiseBurst:
+    parameter: tau
+    points:
+    - - 0.001859
+      - 0.619
+    - - 0.002346
+      - 0.596
+    - - 0.004717
+      - 0.498
+    - - 0.007654
+      - 0.485
