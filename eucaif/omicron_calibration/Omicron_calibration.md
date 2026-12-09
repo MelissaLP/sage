@@ -49,13 +49,15 @@ $\rho_\text{Omicron} = a\,\rho_\text{true}^{\,b}$ in log-log.
 | Ringdown | 0.93 | 0.89 | 0.89 | 0.87 | 0.88 | 0.88 | **0.88** | $0.93\,x^{0.99}$ | 0.76 | 0.27 |
 | GaussianBlip | 0.96 | 0.81 | 0.89 | 0.91 | 0.83 | 0.89 | **0.88** | $1.01\,x^{0.91}$ | 0.73 | 0.25 |
 | KoiFish | 1.00 | 0.86 | 0.86 | 0.86 | 0.84 | 0.86 | **0.86** | $0.95\,x^{0.97}$ | 0.73 | 0.15 |
-| Blip | 0.87 | 0.79 | 0.80 | 0.79 | 0.84 | 0.80 | **0.80** | $0.84\,x^{0.99}$ | 0.75 | 0.15 |
+| Blip | 0.87 | 0.79 | 0.80 | 0.79 | 0.84 | 0.80 | **0.81** | $0.84\,x^{0.99}$ | 0.75 | 0.15 |
 | ScatteredLight | 0.85 | 0.67 | 0.64 | 0.64 | 0.66 | 0.62 | **0.64** | $0.80\,x^{0.95}$ | 0.76 | 0.56 |
 | WhiteNoiseBurst | 0.71 | 0.59 | 0.55 | 0.50 | 0.50 | 0.48 | **0.51** | $0.75\,x^{0.91}$ | 0.71 | 0.25 |
 
-- **$r$ is a constant of each class**, as expected. Above SNR 12 it varies by at most a few hundredths, and the power
-  laws are almost linear ($b$ = 0.91–0.99). Their $a$ differs from $r$ because the fit also includes the faint
-  glitches, which noise pushes up.
+- **$r$ is a constant of each class**, as expected: above SNR 12 the medians vary by at most a few hundredths
+  (`plot_fits.py`).
+- **Use $r$, not the power law.** The fit includes every found glitch, also the faint ones that noise pushes up, and
+  glitches matched to a noise trigger instead. Where $b$ is 0.91 it bends away from the medians: for GaussianBlip it
+  gives 0.63 at SNR 200, where the median is 0.89.
 - **The bound holds.** No median exceeds 1 above SNR 8. SineGaussian, which is a tile, gives 0.95, above the 0.89 that
   Omicron's tile spacing guarantees.
 - **The faintest bin is biased upwards**, by noise (Limitations 3): 0.71–1.01 at SNR 5–8.
@@ -68,7 +70,7 @@ $\rho_\text{Omicron} = a\,\rho_\text{true}^{\,b}$ in log-log.
 ## What it means
 
 The correction is $\rho_\text{true} = \rho_\text{Omicron}/r$: Gravity Spy's SNRs should be multiplied by 1.05
-(SineGaussian) to 1.25 (Blip), 1.56 (ScatteredLight) and 2.0 (WhiteNoiseBurst) before SAGE uses them as optimal SNRs.
+(SineGaussian) to 1.23 (Blip), 1.56 (ScatteredLight) and 2.0 (WhiteNoiseBurst) before SAGE uses them as optimal SNRs.
 An arch listed at SNR 12 should be simulated at 19; SAGE now uses 12. So SAGE's glitches are probably too faint, mostly ScatteredLight and
 WhiteNoiseBurst. These are also trencadis's worst classes, so it may do better on real ones (untested).
 
