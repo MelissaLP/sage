@@ -1,6 +1,7 @@
 """
-Match Omicron's triggers to SAGE's injections (make_injections.py) and measure, class by class, how Omicron's SNR
-relates to SAGE's optimal SNR, and from what optimal SNR Omicron finds a glitch at all.
+Match Omicron's (or sgnax's) triggers to SAGE's injections (make_injections.py) and measure, class by class, how
+Omicron's SNR relates to SAGE's optimal SNR, and from what optimal SNR Omicron finds a glitch at all. sgnax's files
+(one group per channel, the snax layout) are read like Omicron's: its Q-transform search has the same tiles and SNR.
 
 Each injection is matched to the loudest Omicron trigger whose peak time lies within ``window`` of it: half the
 class's glitch duration in the population config, at least ``--min-window`` s. Gaussian noise also makes
@@ -41,17 +42,29 @@ SNR_EDGES = (5.0, 8.0, 12.0, 20.0, 40.0, 80.0, 200.0)
 DEFAULT_CONFIG = "eucaif/v2/sage_analytic_glitches.yaml"
 
 
-def read_triggers(patterns: list) -> pd.DataFrame:
-    """Return every trigger's peak time, SNR and frequency from Omicron HDF5 files (a 'triggers' table)."""
+def read_file(path: str) -> list:
+    """Return the trigger tables (time, snr, frequency) of one HDF5 file: Omicron's (one 'triggers' table) or
+    sgnax's (one group per channel, one structured dataset per cadence epoch, the snax layout)."""
+    with h5py.File(path, "r") as f:
+        if "triggers" in f:                                       # Omicron
+            datasets = [f["triggers"][:]]
+        else:                                                     # sgnax: every channel's every epoch
+            datasets = [group[name][:] for group in f.values() if isinstance(group, h5py.Group) for name in group]
     tables = []
-    for path in sorted({p for pattern in patterns for p in glob.glob(pattern)}):
-        with h5py.File(path, "r") as f:
-            triggers = f["triggers"][:]
+    for triggers in datasets:
         names = triggers.dtype.names
         time = triggers["time"] if "time" in names else (triggers["tstart"] + triggers["tend"]) / 2
         tables.append(pd.DataFrame({"time": time, "snr": triggers["snr"], "frequency": triggers["frequency"]}))
+    return tables
+
+
+def read_triggers(patterns: list) -> pd.DataFrame:
+    """Return every trigger's peak time, SNR and frequency from Omicron or sgnax HDF5 files."""
+    tables = []
+    for path in sorted({p for pattern in patterns for p in glob.glob(pattern)}):
+        tables += read_file(path)
     if not tables:
-        raise FileNotFoundError(f"no Omicron trigger files in {patterns}")
+        raise FileNotFoundError(f"no trigger files in {patterns}")
     return pd.concat(tables).sort_values("time").reset_index(drop=True)
 
 

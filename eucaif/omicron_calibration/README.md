@@ -54,3 +54,32 @@ python eucaif/omicron_calibration/fit_steps.py --matched results/matched.csv --o
 ```
 
 The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 7.
+
+## The calibration of eucaif v2.4 (Omicron and sgnax)
+
+v2.4's own glitches (`sage_v2_calibration.yaml`: v2's population plus SineGaussian, the reference class) on L1's O3
+noise, cut at 10 Hz before the SNR is set, as v2.4 makes them. Because the cut is the data's, Omicron measures r
+directly. sgnax, the successor of SNAX, analyses the same frames; its Q-transform search has Omicron's tiles and SNR
+definition, so the two can be compared glitch by glitch. On `ldas-grid`, after `cd ~/sage && git pull`:
+
+```
+mkdir -p ~/GANs/omicron_v24/logs && cp ~/GANs/omicron_calibration/aligo_O3actual_L1.txt ~/GANs/omicron_v24/
+cd ~/sage/eucaif/omicron_calibration
+
+# 1. frames: 9 classes x 300
+condor_submit run=$HOME/GANs/omicron_v24 per_class=300 config=eucaif/omicron_calibration/sage_v2_calibration.yaml "options=--f-low 10" make_injections.sub
+
+# 2a. Omicron
+bash launch_omicron.sh ~/GANs/omicron_v24
+
+# 2b. sgnax: once, the image; then one frame to try, then all
+apptainer build ~/sgnax.sif docker://containers.ligo.org/detchar/sgn-dq/sgnax:main
+bash launch_sgnax.sh ~/GANs/omicron_v24
+
+# 3. match each (igwn environment); then plot_fits.py and fit_steps.py on each results folder, as above
+bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_v24; C=eucaif/omicron_calibration/sage_v2_calibration.yaml; python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results_omicron && python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/sgnax/triggers/*.h5" --out-dir $R/results_sgnax'
+```
+
+Then the corrections, measured with the cut: `fit_corrections.py tile_ratio.csv results_omicron/calibration.json
+--calibration-f-low 10 --f-low 10 --out-dir corrections_v24`, with `tile_ratio.py --config sage_v2_calibration.yaml
+--asd eucaif/v2/asd/aligo_O3actual_L1.txt --f-low 10`.

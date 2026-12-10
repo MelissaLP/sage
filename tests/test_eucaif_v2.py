@@ -96,3 +96,15 @@ def test_nonphysical_off_and_config_errors():
     cfg["nonphysical_glitches"].update(probability=1.0, classes=["Koi_Fish"])
     with pytest.raises(ValueError):
         make_generator(cfg, seed=4)
+
+
+def test_calibration_population_is_v2s_plus_sine_gaussian():
+    """The Omicron calibration's population must stay v2's (plus SineGaussian, its reference class)."""
+    import yaml
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "eucaif"
+    v2 = yaml.safe_load((root / "v2" / "sage_analytic_glitches.yaml").read_text())
+    calibration = yaml.safe_load((root / "omicron_calibration" / "sage_v2_calibration.yaml").read_text())
+    extra = calibration["classes"].pop("SineGaussian")
+    assert extra["generator"] == "sine_gaussian"
+    assert calibration == v2
