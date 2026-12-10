@@ -20,8 +20,8 @@ We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 
 - $x^\text{wh}(t)$ is the whitened data. For pure noise its power spectral density is 2 at every frequency.
 - A tile is a time $\tau$, a frequency $\phi$ and a quality factor $Q$. Its coefficient is the Q-transform
   (their Eq. 1)
-  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)\, w(t-\tau,\phi,Q)\, e^{-2i\pi\phi t}\, dt ,$$
-  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8}\,\pi\phi)$. The paper calls $w$ Gaussian. gwpy's
+  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)  w(t-\tau,\phi,Q)  e^{-2i\pi\phi t}  dt ,$$
+  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8} \pi\phi)$. The paper calls $w$ Gaussian. gwpy's
   Q-transform and the Q-pipeline that Omicron's tiling follows (Chatterji 2005) use a bisquare window in frequency
   instead, and so does `tile_ratio.py`; the two shapes differ a little.
 - The SNR of a tile (their Eq. 2) is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, and 0 if $|X^\text{wh}|^2 < 2$. A trigger
@@ -30,11 +30,11 @@ We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 
 Our own symbols: $h$ is the whitened glitch, $\rho$ its optimal SNR (what SAGE sets), and $X_h$ the coefficient of
 the glitch alone. In this normalisation the noise's coefficient is $X_n = n_1 + i n_2$, with $n_1$ and $n_2$
 independent and of variance 1 (so $\langle|X_n|^2\rangle = 2$, which Eq. 2 subtracts). The real and imaginary parts of
-$w\,e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
+$w e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
 $h$ on their plane. On average over the noise, $\hat\rho^2 = |X_h|^2$ in each tile, so for a loud glitch, whose
 loudest tile is the one that best matches it,
 
-$$\hat\rho = r\,\rho, \qquad r = \max_{\tau,\,\phi,\,Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
+$$\hat\rho = r \rho, \qquad r = \max_{\tau, \phi, Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
 
 The tiles' bisquare window is $W(f) = (1-((f-\phi)/\Delta f)^2)^2$, with $\Delta f = \phi\sqrt{11}/Q$.
 
@@ -54,7 +54,7 @@ can reach. It assumes no noise and tiles placed anywhere (not on Omicron's grid)
 **The whitened glitch.** SAGE makes the glitch $\tilde g(f)$ in strain, keeps only frequencies above $f_\text{low}$
 if asked (`apply(..., f_low=...)`), and scales it so that its optimal SNR is
 
-$$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde g(f)|^2}{S_n(f)}\, df ,$$
+$$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde g(f)|^2}{S_n(f)}  df ,$$
 
 with $S_n$ the one-sided noise power spectral density. Whitening divides by $\sqrt{S_n}$: in the units where the
 whitened noise has unit variance per sample, the whitened glitch $h[n]$, $n = 0, \dots, N-1$, has
@@ -64,13 +64,13 @@ $\lVert h\rVert^2 = \sum_n h[n]^2 = \rho^2$. As $r$ is a ratio we set $\rho = 1$
 $f_k = k f_s/N$. A tile of frequency $\phi$, quality factor $Q$ and time $\tau$ is the complex series $g$ whose
 transform is
 
-$$G_k = W(f_k)\, e^{-2\pi i f_k \tau} \ \text{for } f_k > 0, \qquad G_k = 0 \ \text{otherwise},$$
+$$G_k = W(f_k)  e^{-2\pi i f_k \tau}  \text{for } f_k > 0, \qquad G_k = 0  \text{otherwise},$$
 
 with the bisquare window $W(f) = (1-((f-\phi)/\Delta f)^2)^2$ for $|f-\phi| < \Delta f = \phi\sqrt{11}/Q$, and 0
 outside. Its real and imaginary parts, $g = u + i v$, are the two quadratures.
 
 **Why $u$ and $v$ are orthogonal and of equal norm.** Parseval's theorem for the DFT is
-$\sum_n a[n]\, b^*[n] = \frac{1}{N}\sum_k A_k B_k^*$. The transform of $g^*$ is $G^*_{-k}$, so
+$\sum_n a[n]  b^*[n] = \frac{1}{N}\sum_k A_k B_k^*$. The transform of $g^*$ is $G^*_{-k}$, so
 $\sum_n g[n]^2 = \frac{1}{N}\sum_k G_k G_{-k}$, which is 0 because $G$ has no negative frequencies. Expanding,
 $\sum_n g^2 = \lVert u\rVert^2 - \lVert v\rVert^2 + 2i\langle u, v\rangle = 0$: the two quadratures have the same norm
 and are orthogonal. Each has half the norm of $g$:
@@ -81,7 +81,7 @@ $$\lVert u\rVert^2 = \lVert v\rVert^2 = \tfrac{1}{2}\lVert g\rVert^2 = \frac{1}{
 $|X_h|^2 = \langle h, u\rangle^2 + \langle h, v\rangle^2 = |\langle h, g\rangle|^2 / \lVert u\rVert^2$, and Parseval
 again gives
 
-$$|X_h(\tau,\phi,Q)| = \sqrt{\frac{2}{N\sum_k W(f_k)^2}}\ \Big|\sum_{k} W(f_k)\, H_k\, e^{2\pi i f_k \tau}\Big| .$$
+$$|X_h(\tau,\phi,Q)| = \sqrt{\frac{2}{N\sum_k W(f_k)^2}} \Big|\sum_{k} W(f_k)  H_k  e^{2\pi i f_k \tau}\Big| .$$
 
 The sum over $k$ is an inverse FFT, so one FFT gives every $\tau$ on the sample grid at once. In this normalisation
 the noise's coefficient has unit variance in each quadrature, as in Omicron's Eq. 2 (Section 2).
@@ -89,11 +89,11 @@ the noise's coefficient has unit variance in each quadrature, as in Omicron's Eq
 **The scan.** $Q$ takes 24 log-spaced values in 3.32–150 (Omicron's `q-range`), $\phi$ goes from 10 Hz in steps of
 1% until the window reaches Nyquist, and $\tau$ takes every sample. Then
 
-$$r_\text{model} = \max_{\tau,\,\phi,\,Q} |X_h(\tau,\phi,Q)| \le 1 .$$
+$$r_\text{model} = \max_{\tau, \phi, Q} |X_h(\tau,\phi,Q)| \le 1 .$$
 
 - **Exact:** the bound (Bessel), and $r_\text{model} = 1$ for a glitch identical to a tile.
 - **An upper bound of Omicron's r without noise:** the scan is much finer than Omicron's tiles (Section 2), so
-  Omicron's $r$ lies between $\sqrt{0.8}\,r_\text{model} = 0.89\,r_\text{model}$ and $r_\text{model}$.
+  Omicron's $r$ lies between $\sqrt{0.8} r_\text{model} = 0.89 r_\text{model}$ and $r_\text{model}$.
 - **Not modelled:** noise, Omicron's own spectrum estimate and its clustering of tiles into triggers.
 - **Checks:** a series that is itself a tile gives 1.0000; white noise of unit norm gives 0.04.
 
@@ -107,20 +107,20 @@ made them, and with $f_\text{low} = 10$ Hz, as SAGE's datasets do (`glitch_f_low
 1. **Measured r.** $r_{\text{meas},c}$ is the mean of the median ratios $\hat\rho/\rho$ in the SNR bins from 12 to
    200 (`Omicron_calibration.md`, "The fits, step by step").
 2. **Efficiency.** How much of the ideal tile Omicron achieves, for the same glitches (no cut):
-   $$\eta_c = \frac{r_{\text{meas},c}}{\operatorname{median}_i\, r_{\text{model},i}^{\,\text{no cut}}} .$$
+   $$\eta_c = \frac{r_{\text{meas},c}}{\operatorname{median}_i  r_{\text{model},i}^{ \text{no cut}}} .$$
    Expected between 0.89 and 1 (Section 3); noise can push it slightly above 1 for extended glitches.
 3. **Correction for glitches above 10 Hz,** which the calibration run did not measure:
-   $$r_c = \min\!\big(1,\ \eta_c \cdot \operatorname{median}_i\, r_{\text{model},i}^{\,10\,\text{Hz}}\big) .$$
+   $$r_c = \min\big(1, \eta_c \cdot \operatorname{median}_i  r_{\text{model},i}^{ 10 \text{Hz}}\big) .$$
    The minimum keeps the bound. **Assumption (untested until Section 7):** $\eta_c$ does not change with the cut,
    that is, Omicron's tiles lose the same share of the ideal tile with and without the energy below 10 Hz.
 4. **A table where r depends on a parameter** $p$ (GaussianBlip and WhiteNoiseBurst, $p = \tau$). The range of $p$
    is cut into 8 log-spaced bins $B_k$; each bin with at least 3 glitches gives a point
-   $$p_k = \exp\!\big(\operatorname{median}_{i\in B_k} \ln p_i\big), \qquad
-   r_k = \min\!\big(1,\ \eta_c \cdot \operatorname{median}_{i\in B_k} r_{\text{model},i}^{\,10\,\text{Hz}}\big) .$$
+   $$p_k = \exp\big(\operatorname{median}_{i\in B_k} \ln p_i\big), \qquad
+   r_k = \min\big(1, \eta_c \cdot \operatorname{median}_{i\in B_k} r_{\text{model},i}^{ 10 \text{Hz}}\big) .$$
    Log-spaced, not equal-count, bins, because $\tau$ is drawn uniformly and equal-count bins would leave its short end
    out.
 5. **In SAGE** (Section 6), a glitch with parameter $p$ between $p_k$ and $p_{k+1}$ gets
-   $$r(p) = r_k + (r_{k+1}-r_k)\,\frac{\ln p - \ln p_k}{\ln p_{k+1} - \ln p_k} ,$$
+   $$r(p) = r_k + (r_{k+1}-r_k) \frac{\ln p - \ln p_k}{\ln p_{k+1} - \ln p_k} ,$$
    and $r_1$ or $r_K$ beyond the ends. Its SNR drawn from `snr_range` is Omicron's, $\hat\rho$, and it is injected at
    the optimal SNR $\rho = \hat\rho / r$.
 

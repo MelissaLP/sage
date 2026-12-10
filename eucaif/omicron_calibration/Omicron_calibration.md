@@ -15,8 +15,8 @@ We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 
 - $x^\text{wh}(t)$ is the whitened data. For pure noise its power spectral density is 2 at every frequency.
 - A tile is a time $\tau$, a frequency $\phi$ and a quality factor $Q$. Its coefficient is the Q-transform
   (their Eq. 1)
-  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)\, w(t-\tau,\phi,Q)\, e^{-2i\pi\phi t}\, dt ,$$
-  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8}\,\pi\phi)$. The paper calls $w$ Gaussian. gwpy's
+  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)  w(t-\tau,\phi,Q)  e^{-2i\pi\phi t}  dt ,$$
+  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8} \pi\phi)$. The paper calls $w$ Gaussian. gwpy's
   Q-transform and the Q-pipeline that Omicron's tiling follows (Chatterji 2005) use a bisquare window in frequency
   instead, and so does `tile_ratio.py`; the two shapes differ a little.
 - The SNR of a tile (their Eq. 2) is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, and 0 if $|X^\text{wh}|^2 < 2$. A trigger
@@ -25,11 +25,11 @@ We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 
 Our own symbols: $h$ is the whitened glitch, $\rho$ its optimal SNR (what SAGE sets), and $X_h$ the coefficient of
 the glitch alone. In this normalisation the noise's coefficient is $X_n = n_1 + i n_2$, with $n_1$ and $n_2$
 independent and of variance 1 (so $\langle|X_n|^2\rangle = 2$, which Eq. 2 subtracts). The real and imaginary parts of
-$w\,e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
+$w e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
 $h$ on their plane. On average over the noise, $\hat\rho^2 = |X_h|^2$ in each tile, so for a loud glitch, whose
 loudest tile is the one that best matches it,
 
-$$\hat\rho = r\,\rho, \qquad r = \max_{\tau,\,\phi,\,Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
+$$\hat\rho = r \rho, \qquad r = \max_{\tau, \phi, Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
 
 - **The bound** is Bessel's inequality: a projection can't be longer than the vector.
 - **$r$ depends on the glitch's shape, not on its SNR.** It is 1 only for a glitch identical to a tile.
@@ -78,22 +78,22 @@ $$r = \frac{1}{4}\sum_{k=1}^{4} m_k ,$$
 the black line of panels 1 and 2. In the toy it gives back 0.80. It is the bold column of the Results table and the input of
 `fit_corrections.py`.
 
-**4. The power law.** As a second description we fit $\hat\rho = a\,\rho^{\,b}$ to all found glitches. Taking logs,
-$y_i = \ln\hat\rho_i$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b\,x$, and least squares minimises
+**4. The power law.** As a second description we fit $\hat\rho = a \rho^{ b}$ to all found glitches. Taking logs,
+$y_i = \ln\hat\rho_i$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b x$, and least squares minimises
 
-$$S(a, b) = \sum_i \left(y_i - \ln a - b\,x_i\right)^2 .$$
+$$S(a, b) = \sum_i \left(y_i - \ln a - b x_i\right)^2 .$$
 
 Setting $\partial S/\partial \ln a = 0$ and $\partial S/\partial b = 0$ gives
 
-$$b = \frac{\sum_i (x_i-\bar x)(y_i-\bar y)}{\sum_i (x_i-\bar x)^2}, \qquad \ln a = \bar y - b\,\bar x ,$$
+$$b = \frac{\sum_i (x_i-\bar x)(y_i-\bar y)}{\sum_i (x_i-\bar x)^2}, \qquad \ln a = \bar y - b \bar x ,$$
 
 with $\bar x$ and $\bar y$ the means (`np.polyfit(x, y, 1)`). Dividing by $\rho$, the ratio the law predicts is
 
-$$q(\rho) = a\,\rho^{\,b-1} ,$$
+$$q(\rho) = a \rho^{ b-1} ,$$
 
 the orange curve. It is constant only if $b = 1$, and then $a = r$. In the toy the fit gives $a = 0.90$ and $b = 0.97$,
 although the true ratio is 0.80 at every SNR. If $b < 1$ the predicted ratio keeps falling: In the real data (Results), GaussianBlip's
-$1.01\,\rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is 0.89. That is why
+$1.01 \rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is 0.89. That is why
 we use $r$.
 
 **Why $b < 1$: the faint glitches we find are the ones noise lifted.** In one tile, noise doesn't raise $\hat\rho$
@@ -120,7 +120,7 @@ of it, with $\Delta t$ half the class's duration (at least 0.25 s). Noise trigge
 $\lambda = 0.33$ per second (15 553 in about 46 000 s). For a Poisson process the chance of none in a window of length
 $2\Delta t$ is $e^{-2\lambda\Delta t}$, so a window holds a noise trigger with probability
 
-$$p_\text{noise} = 1 - e^{-2\lambda\Delta t} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (\Delta t = 0.25\ \text{s}) .$$
+$$p_\text{noise} = 1 - e^{-2\lambda\Delta t} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (\Delta t = 0.25 \text{s}) .$$
 
 `match_triggers.py` measures it directly, with the same search at the empty times halfway between injections: that
 is the noise column.
@@ -133,7 +133,7 @@ Each glitch $i$ that Omicron found gives a ratio $q_i = \hat\rho_i/\rho_i$. The 
   bin.
 - **$r$ (12–200):** the mean of the four medians from 12 to 200, the class's ratio.
 - **Power law:** the least-squares straight line through all found glitches in log-log, $\hat\rho = a\rho^b$, written
-  $a\,x^b$ with $x = \rho$.
+  $a x^b$ with $x = \rho$.
 - **Found:** the share of injected glitches with a trigger in their window.
 - **Noise:** the share of windows with nothing injected that still hold a trigger, so how often a match is noise.
 
@@ -141,14 +141,14 @@ How each one is computed: "The fits, step by step", above.
 
 | Class | 5–8 | 8–12 | 12–20 | 20–40 | 40–80 | 80–200 | $r$ (12–200) | Power law | Found | Noise |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SineGaussian | 1.01 | 0.96 | 0.96 | 0.95 | 0.95 | 0.95 | **0.95** | $0.99\,x^{0.99}$ | 0.77 | 0.30 |
-| Tomte | 1.01 | 0.94 | 0.92 | 0.92 | 0.92 | 0.92 | **0.92** | $0.99\,x^{0.98}$ | 0.77 | 0.25 |
-| Ringdown | 0.93 | 0.89 | 0.89 | 0.87 | 0.88 | 0.88 | **0.88** | $0.93\,x^{0.99}$ | 0.76 | 0.27 |
-| GaussianBlip | 0.96 | 0.81 | 0.89 | 0.91 | 0.83 | 0.89 | **0.88** | $1.01\,x^{0.91}$ | 0.73 | 0.25 |
-| KoiFish | 1.00 | 0.86 | 0.86 | 0.86 | 0.84 | 0.86 | **0.86** | $0.95\,x^{0.97}$ | 0.73 | 0.15 |
-| Blip | 0.87 | 0.79 | 0.80 | 0.79 | 0.84 | 0.80 | **0.81** | $0.84\,x^{0.99}$ | 0.75 | 0.15 |
-| ScatteredLight | 0.85 | 0.67 | 0.64 | 0.64 | 0.66 | 0.62 | **0.64** | $0.80\,x^{0.95}$ | 0.76 | 0.56 |
-| WhiteNoiseBurst | 0.71 | 0.59 | 0.55 | 0.50 | 0.50 | 0.48 | **0.51** | $0.75\,x^{0.91}$ | 0.71 | 0.25 |
+| SineGaussian | 1.01 | 0.96 | 0.96 | 0.95 | 0.95 | 0.95 | **0.95** | $0.99 x^{0.99}$ | 0.77 | 0.30 |
+| Tomte | 1.01 | 0.94 | 0.92 | 0.92 | 0.92 | 0.92 | **0.92** | $0.99 x^{0.98}$ | 0.77 | 0.25 |
+| Ringdown | 0.93 | 0.89 | 0.89 | 0.87 | 0.88 | 0.88 | **0.88** | $0.93 x^{0.99}$ | 0.76 | 0.27 |
+| GaussianBlip | 0.96 | 0.81 | 0.89 | 0.91 | 0.83 | 0.89 | **0.88** | $1.01 x^{0.91}$ | 0.73 | 0.25 |
+| KoiFish | 1.00 | 0.86 | 0.86 | 0.86 | 0.84 | 0.86 | **0.86** | $0.95 x^{0.97}$ | 0.73 | 0.15 |
+| Blip | 0.87 | 0.79 | 0.80 | 0.79 | 0.84 | 0.80 | **0.81** | $0.84 x^{0.99}$ | 0.75 | 0.15 |
+| ScatteredLight | 0.85 | 0.67 | 0.64 | 0.64 | 0.66 | 0.62 | **0.64** | $0.80 x^{0.95}$ | 0.76 | 0.56 |
+| WhiteNoiseBurst | 0.71 | 0.59 | 0.55 | 0.50 | 0.50 | 0.48 | **0.51** | $0.75 x^{0.91}$ | 0.71 | 0.25 |
 
 - **$r$ is a constant of each class**, as expected: above SNR 12 the medians vary by at most a few hundredths
   (`plot_fits.py`).
