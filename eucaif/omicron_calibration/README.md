@@ -76,9 +76,13 @@ bash launch_omicron.sh ~/GANs/omicron_v24
 apptainer build ~/sgnax.sif docker://containers.ligo.org/detchar/sgn-dq/sgnax:main
 bash launch_sgnax.sh ~/GANs/omicron_v24
 
-# 3. match each (igwn environment); then plot_fits.py and fit_steps.py on each results folder, as above
+# 3. match each (igwn environment); then plot_fits.py, fit_steps.py and recovery.py on each results folder
 bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_v24; C=eucaif/omicron_calibration/sage_v2_calibration.yaml; python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results_omicron && python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/sgnax/triggers/*.h5" --out-dir $R/results_sgnax'
 ```
+
+Injection recovery as in the sgnax paper's Figs. 4-5 (SNR, frequency, found and missed, time residual), one figure
+per class: `python eucaif/omicron_calibration/recovery.py $R/results_sgnax/matched.csv --pipeline sgnax
+--out-dir $R/results_sgnax/recovery` (and `--pipeline Omicron` on `results_omicron`).
 
 Then the corrections, measured with the cut: `fit_corrections.py tile_ratio.csv results_omicron/calibration.json
 --calibration-f-low 10 --f-low 10 --out-dir corrections_v24`, with `tile_ratio.py --config sage_v2_calibration.yaml
