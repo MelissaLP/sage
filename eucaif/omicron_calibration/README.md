@@ -1,5 +1,30 @@
 # Omicron SNR against SAGE's optimal SNR
 
+## Noise spectrum
+
+The calibration and check runs, and `tile_ratio.py`, use **L1's O3 amplitude spectral density** (ASD), LIGO-T2000012,
+`aligo_O3actual_L1.txt` (downloaded below):
+
+- two columns, frequency (Hz) and ASD (strain/√Hz), from 10 to 5000 Hz every 0.25 Hz (19 961 points); at 10 Hz the
+  ASD is 3.6×10⁻²⁰, and it falls to 2.0×10⁻²⁰ by 10.25 Hz (the seismic wall);
+- `make_injections.py --asd` passes it to SAGE as a `(frequencies, values)` pair. SAGE interpolates it log-linearly
+  onto the frame's grid and **holds it constant beyond its ends** (`white_noise._interp_log`): below 10 Hz at its 10 Hz
+  value, above 5000 Hz at its 5000 Hz value. It is not zeroed below 10 Hz, because SAGE uses a spectrum the user
+  supplies as given;
+- the same ASD colours the noise, sets each glitch's optimal SNR ($\rho^2 = 4\int |\tilde g|^2/S_n df$) and whitens
+  the glitches in `tile_ratio.py`.
+
+So below 10 Hz the noise is as low as at 10 Hz, much lower than a real detector's. A glitch's energy there counts in
+$\rho$ unless `--f-low 10` removes it first. That is the origin of GaussianBlip's low group
+(`sage/data/noise/OMICRON_SNR.md`, Section 5.2).
+
+**Not the same spectrum as SAGE's datasets:** `sage_analytic_glitches_dense.yaml` (and `sage_dense_omicron.yaml`) use
+the analytic `aLIGOZeroDetHighPower`, which SAGE zeroes below 10 Hz, together with `glitch_f_low: 10`. The run
+overrides it with `--asd`. Since r depends on the spectrum through the whitening, the corrections hold for L1's O3
+spectrum (`OMICRON_SNR.md`, Limitations 5).
+
+## Running it
+
 On `ldas-grid` (Livingston: the CIT jobs stayed on hold), with SAGE's `eucaif` branch in `~/sage`:
 
 ```
