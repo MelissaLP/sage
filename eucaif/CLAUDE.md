@@ -24,6 +24,8 @@ I want to understand and maintain every line of code you write. Readability beat
 ## Explanations
 - Explain as to a physics student, with mathematical rigour: define every symbol, state the assumptions, derive the
   result, and say what is exact, approximate or untested.
+- Put the full mathematical description (definitions, assumptions, derivation) before the results, in notes and
+  in replies, with the detail suitable for a physics bachelor.
 - Use the notation of the paper a method comes from (e.g. Omicron: Robinet et al. 2020), and say where ours differs.
 
 ## Workflow

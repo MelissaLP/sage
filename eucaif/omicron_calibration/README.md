@@ -28,4 +28,4 @@ python eucaif/omicron_calibration/fit_corrections.py tile_ratio.csv results/cali
 python eucaif/omicron_calibration/fit_steps.py --matched results/matched.csv --out-dir results/fit_steps
 ```
 
-The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 6.
+The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 7.
