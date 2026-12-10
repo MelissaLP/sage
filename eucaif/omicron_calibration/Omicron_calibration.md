@@ -67,6 +67,68 @@ $\rho_\text{Omicron} = a\,\rho_\text{true}^{\,b}$ in log-log.
   one by chance with probability $1-e^{-0.33\times0.5}=0.15$: Blip's and KoiFish's 0.15. The other classes have wider
   windows (half their duration), up to ScatteredLight's 0.56.
 
+## The fits, step by step
+
+What `match_triggers.py` and `plot_fits.py` compute, for one class with glitches $i = 1, \dots, N$.
+
+**1. One ratio per glitch.** Glitch $i$ is injected at optimal SNR $\rho_i$. If Omicron finds it (step 5), it reports
+$\rho_{\text{O},i}$, and we keep
+
+$$q_i = \frac{\rho_{\text{O},i}}{\rho_i} .$$
+
+Without noise, $q_i$ would be the $r$ of glitch $i$'s shape (What we expect).
+
+**2. Medians per bin.** The glitches are grouped by $\rho_i$ into the bins 5–8, 8–12, 12–20, 20–40, 40–80 and 80–200. In
+each bin we take the median of the $q_i$ and its 16th and 84th percentiles; for a Gaussian these are $\mu\pm\sigma$. We use
+the median, not the mean, because a few glitches are matched to a noise trigger (step 5) and get any $q_i$: the median
+moves little when such outliers are added, the mean as much as they like.
+
+**3. The class's $r$.** Above $\rho = 12$ the medians don't change with $\rho$, as expected for $r$ fixed by the shape.
+So $r$ is the plain mean of the four medians $m_k$ of the bins from 12 to 200:
+
+$$r = \frac{1}{4}\sum_{k=1}^{4} m_k .$$
+
+This is the bold column of the table, and the input of `fit_corrections.py`.
+
+**4. The power law.** As a second description we fit $\rho_\text{O} = a\,\rho^{\,b}$ to all found glitches. Taking logs,
+$y_i = \ln\rho_{\text{O},i}$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b\,x$, and least squares
+minimises
+
+$$S(a, b) = \sum_i \left(y_i - \ln a - b\,x_i\right)^2 .$$
+
+Setting $\partial S/\partial \ln a = 0$ and $\partial S/\partial b = 0$ gives
+
+$$b = \frac{\sum_i (x_i-\bar x)(y_i-\bar y)}{\sum_i (x_i-\bar x)^2}, \qquad \ln a = \bar y - b\,\bar x ,$$
+
+with $\bar x$ and $\bar y$ the means (`np.polyfit(x, y, 1)`). Dividing by $\rho$, the ratio the law predicts is
+
+$$q(\rho) = a\,\rho^{\,b-1} ,$$
+
+the orange curve of `plot_fits.py`. It is constant only if $b = 1$, and then $a = r$. If $b < 1$ the ratio falls
+forever: GaussianBlip's $1.01\,\rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is
+0.89. That is why we use $r$.
+
+**Why $b < 1$: noise lifts the faint glitches.** In a tile, Omicron measures the two quadratures
+$z = r\rho\,e^{i\varphi} + n$, where $n = n_1 + i n_2$ is the noise's projection. If $n_1$ and $n_2$ are independent with
+unit variance,
+
+$$\langle |z|^2 \rangle = r^2\rho^2 + 2 \quad\Rightarrow\quad q \approx \sqrt{r^2 + 2/\rho^2} ,$$
+
+which tends to $r$ for loud glitches but is larger near the threshold. Two effects add to it: Omicron keeps the loudest
+of many tiles, each with its own noise, and we only see glitches with $\rho_\text{O} > 5$, so near the threshold only those
+that noise pushed up. The faint points are lifted, so in log-log the line through all points tilts: $b < 1$ and $a > r$
+(compare the power-law and $r$ columns). How Omicron normalises its SNR changes the $2/\rho^2$ term a little, not this
+conclusion.
+
+**5. Matching and the noise column.** A glitch at time $t_i$ is matched to the loudest trigger within $\pm w$ of it, with
+$w$ half the class's duration (at least 0.25 s). Noise triggers arrive at random, about $\lambda = 0.33$ per second
+(15 553 in about 46 000 s). For a Poisson process the chance of none in a window of length $2w$ is $e^{-2\lambda w}$,
+so a window lands on a noise trigger with probability
+
+$$p_\text{noise} = 1 - e^{-2\lambda w} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (w = 0.25\ \text{s}) .$$
+
+`match_triggers.py` measures it the same way, by matching the empty times between injections; that is the noise column.
+
 ## What it means
 
 The correction is $\rho_\text{true} = \rho_\text{Omicron}/r$: Gravity Spy's SNRs should be multiplied by 1.05
