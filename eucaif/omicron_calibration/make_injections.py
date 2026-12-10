@@ -11,8 +11,8 @@ Data
 ----
 - Coloured Gaussian noise of one detector at the production rate (16384 Hz), one ASD: an analytic name, a
   ``.npy`` on a uniform grid from 0 to fs / 2, or a two-column text file (frequency, ASD) such as O3's
-  measured L1 sensitivity, LIGO-T2000012 ``aligo_O3actual_L1.txt`` (10-5000 Hz; SAGE interpolates it in log
-  and holds its end values outside), in frames of ``--frame-duration`` seconds
+  measured L1 sensitivity, LIGO-T2000012 ``aligo_O3actual_L1.txt`` (10-5000 Hz; SAGE interpolates it in log,
+  zero below 10 Hz with ``load_asd_txt``, as v2's noise), in frames of ``--frame-duration`` seconds
   separated by ``--gap`` seconds without data: each frame's noise is drawn on its own, so no frame
   boundary lies inside continuous data (pyomicron makes one segment per frame).
 - Glitches of every class of a SAGE population config, ``--per-class`` each, interleaved, one every
@@ -47,7 +47,7 @@ import pandas as pd
 import torch
 import yaml
 
-from sage.data.noise import GlitchPopulation, sample_synthetic_noise
+from sage.data.noise import GlitchPopulation, load_asd_txt, sample_synthetic_noise
 
 SAMPLE_RATE = 16384.0  # Hz, Omicron's production rate for L1:GDS-CALIB_STRAIN(_CLEAN)
 CHANNEL = "SAGE-INJ_STRAIN"
@@ -93,8 +93,7 @@ def load_asd(spec: str):
     if spec.endswith(".npy"):
         return np.load(spec)
     if spec.endswith((".txt", ".dat")):
-        frequencies, values = np.loadtxt(spec, unpack=True)
-        return (frequencies, values)
+        return load_asd_txt(spec)  # zero below its first frequency, as v2's noise
     return spec
 
 
@@ -135,7 +134,7 @@ def main():
     for c in config["classes"].values():                     # rates are not used here: one detector's numbers
         if isinstance(c.get("rate"), dict):
             c["rate"] = c["rate"].get(args.ifo, 0.0)
-    population = GlitchPopulation(config, sample_rate=SAMPLE_RATE)
+    population = GlitchPopulation(config, sample_rate=SAMPLE_RATE, f_low=args.f_low)  # f_low caps GaussianBlip's tau
     classes = list(config["classes"])
     asd_spec = load_asd(args.asd)
     plan = schedule(classes, args.per_class, args.frame_duration, args.spacing, args.margin)

@@ -465,6 +465,35 @@ def test_population_gengli_class():
     torch.testing.assert_close(params["t0"], torch.full((2,), 0.25, dtype=torch.float64))
 
 
+def test_gaussian_blip_tau_cap():
+    """With f_low, tau stays below 1 / (pi f_low) (a blip stays a blip); the population passes its f_low."""
+    from sage.data.noise import gaussian_blip
+    cap = 1 / (math.pi * 10.0)
+    _, params = gaussian_blip(500, 1024.0, tau=(0.01, 0.05), f_low=10.0, return_params=True,
+                              generator=torch.Generator().manual_seed(0))
+    assert float(params["tau"].max()) <= cap and float(params["tau"].min()) >= 0.01
+    _, params = gaussian_blip(500, 1024.0, tau=(0.01, 0.05), return_params=True,
+                              generator=torch.Generator().manual_seed(0))
+    assert float(params["tau"].max()) > cap                           # unchanged without f_low
+    with pytest.raises(ValueError):
+        gaussian_blip(2, 1024.0, tau=(0.04, 0.05), f_low=10.0)       # the whole range above the cap
+    config = dict(sample_rate=1024.0, classes=dict(GaussianBlip=dict(generator="gaussian_blip", tau=[0.01, 0.05])))
+    _, params = GlitchPopulation(config, f_low=10.0).sample("GaussianBlip", 500, torch.Generator().manual_seed(0))
+    assert float(params["tau"].max()) <= cap
+
+
+def test_load_asd_txt_zero_below_first_frequency(tmp_path):
+    from sage.data.noise import load_asd_txt, sample_synthetic_noise
+    path = tmp_path / "asd.txt"
+    np.savetxt(path, np.column_stack([np.arange(10.0, 500.0, 0.5), np.full(980, 1e-23)]))
+    _, asd = sample_synthetic_noise(4.0, [load_asd_txt(path)], detectors=1, batch=1, sample_rate=1024.0, seed=0,
+                                    is_asd=True, dtype=torch.float64)
+    asd = torch.as_tensor(asd).reshape(-1)
+    frequencies = torch.linspace(0, 512.0, asd.numel(), dtype=torch.float64)  # its own grid, 0 to Nyquist
+    assert (asd[frequencies < 9.99] == 0).all() and torch.allclose(asd[(frequencies >= 10) & (frequencies < 499)],
+                                                                    torch.tensor(1e-23, dtype=torch.float64))
+
+
 def test_population_omicron_ratio():
     """With omicron_ratio, the drawn SNR is Omicron's and the optimal SNR is it divided by r."""
     base = {"generator": "white_noise_burst", "tau": [1e-4, 1e-2], "log_uniform": ["tau"], "snr_range": [5.0, 100.0],

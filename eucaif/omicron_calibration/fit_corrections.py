@@ -6,8 +6,11 @@ calibration.json) and predicted r of one ideal tile (tile_ratio.py), combined.
    SNR (mismatch-max 0.2). Per class, eta = measured r / predicted r, both for glitches whose SNR counts everything
    (no low-frequency cut, as the calibration run made them). It is the class's own: short broadband glitches lose
    more to the spacing (eta ~0.9) than extended ones, whose loudest of many tiles noise also lifts (eta ~1).
-2. Correction. What SAGE's datasets need is r for glitches band-limited above 10 Hz (glitch_f_low), which the
-   calibration run did not measure: r = eta * predicted r with the cut, at most 1. Where the cut changes nothing,
+   --calibration-f-low gives the cut of the calibration run (0, the default: none, as the first run; 10 for the
+   run made as v2.4's data), and the model rows with that cut are the ones compared.
+2. Correction. What SAGE's datasets need is r for glitches band-limited above --f-low (glitch_f_low, 10 Hz). If
+   the calibration run used the same cut this is simply its measured r (eta times the same prediction); the first
+   calibration run did not: r = eta * predicted r with the cut, at most 1. Where the cut changes nothing,
    that is the measured r. A constant for most classes; for the classes in TABLES, a table against a parameter
    (eta times the median predicted r in log-spaced bins of it with at least MIN_PER_BIN glitches), because r
    changes with it.
@@ -65,12 +68,12 @@ def plot_model_vs_measured(path: Path, table: pd.DataFrame) -> None:
     axis.plot(line, line, color=MUTED, lw=1, ls="--", label="measured = predicted")
     eta = table["eta"].median()
     axis.plot(line, eta * line, color=ORANGE, lw=1.5, label=f"measured = {eta:.2f} x predicted (median eta)")
-    axis.scatter(table["predicted_no_cut"], table["measured"], s=50, color=BLUE, edgecolor="white", lw=1.5, zorder=3)
+    axis.scatter(table["predicted_as_measured"], table["measured"], s=50, color=BLUE, edgecolor="white", lw=1.5, zorder=3)
     for name, row in table.iterrows():
         left = name == "Ringdown"  # it sits next to GaussianBlip
-        axis.annotate(name, (row["predicted_no_cut"], row["measured"]), xytext=(-6 if left else 6, -3),
+        axis.annotate(name, (row["predicted_as_measured"], row["measured"]), xytext=(-6 if left else 6, -3),
                       textcoords="offset points", fontsize=8, color=INK, ha="right" if left else "left")
-    axis.set(xlim=(0.3, 1.05), ylim=(0.3, 1.05), xlabel="predicted r, one ideal tile (no cut)",
+    axis.set(xlim=(0.3, 1.05), ylim=(0.3, 1.05), xlabel="predicted r, one ideal tile (cut as the calibration run)",
              ylabel="measured r, Omicron (SNR 12-200)")
     axis.grid(color=GRID, lw=0.6)
     axis.legend(fontsize=8, frameon=False, loc="upper left")
@@ -82,11 +85,11 @@ def plot_model_vs_measured(path: Path, table: pd.DataFrame) -> None:
 
 
 def plot_tables(path: Path, model: pd.DataFrame, corrections: dict, efficiency: dict) -> None:
-    """Predicted r (times eta) against the parameter, with and without the 10 Hz cut, and the tables."""
+    """Predicted r (times eta) against the parameter, for each cut in the model, and the tables."""
     fig, axes = plt.subplots(1, len(TABLES), figsize=(5.2 * len(TABLES), 4.2), squeeze=False)
     for axis, (name, parameter) in zip(axes[0], TABLES.items()):
-        for f_low, colour, label in ((0.0, MUTED, "no cut (as the calibration run)"),
-                                     (10.0, BLUE, "above 10 Hz (as SAGE's datasets)")):
+        for f_low in sorted(model["f_low"].unique()):
+            colour, label = (MUTED, "no cut") if f_low == 0 else (BLUE, f"above {f_low:g} Hz")
             rows = model[(model["cls"] == name) & (model["f_low"] == f_low)]
             axis.scatter(rows[parameter], efficiency[name] * rows["r"], s=10, color=colour, lw=0, label=label)
         points = np.array(corrections[name]["parameter_table"]["points"])
@@ -106,6 +109,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("model", help="csv of tile_ratio.py")
     parser.add_argument("calibration", help="calibration.json of match_triggers.py (the run without a cut)")
+    parser.add_argument("--calibration-f-low", type=float, default=0.0,
+                        help="Hz: the cut of the calibration run's glitches (0: none)")
+    parser.add_argument("--f-low", type=float, default=10.0, help="Hz: the datasets' glitch_f_low")
     parser.add_argument("--out-dir", required=True)
     args = parser.parse_args()
     out = Path(args.out_dir)
@@ -117,10 +123,10 @@ def main():
     for name in sorted(set(model["cls"]) & set(summary)):
         of_class = model[model["cls"] == name]
         rows.append(dict(cls=name, measured=measured_r(summary[name]),
-                         predicted_no_cut=of_class[of_class["f_low"] == 0]["r"].median(),
-                         predicted_cut=of_class[of_class["f_low"] == 10]["r"].median()))
+                         predicted_as_measured=of_class[of_class["f_low"] == args.calibration_f_low]["r"].median(),
+                         predicted_cut=of_class[of_class["f_low"] == args.f_low]["r"].median()))
     table = pd.DataFrame(rows).set_index("cls")
-    table["eta"] = table["measured"] / table["predicted_no_cut"]
+    table["eta"] = table["measured"] / table["predicted_as_measured"]
     median_eta = float(table["eta"].median())
     print(table.round(3).to_string())
     print(f"median eta {median_eta:.3f}")
@@ -128,8 +134,8 @@ def main():
     efficiency = {name: float(table.loc[name, "eta"]) for name in table.index}
     corrections, ratios = {}, {}
     for name in table.index:
-        cut = model[(model["cls"] == name) & (model["f_low"] == 10)]
-        entry = {"measured_no_cut": float(table.loc[name, "measured"]), "eta": float(table.loc[name, "eta"]),
+        cut = model[(model["cls"] == name) & (model["f_low"] == args.f_low)]
+        entry = {"measured": float(table.loc[name, "measured"]), "calibration_f_low": args.calibration_f_low, "eta": float(table.loc[name, "eta"]),
                  "constant": round(min(1.0, float(efficiency[name] * cut["r"].median())), 3)}
         if name in TABLES:
             points = [[float(f"{x:.4g}"), round(r, 3)] for x, r in parameter_table(cut, TABLES[name], efficiency[name])]

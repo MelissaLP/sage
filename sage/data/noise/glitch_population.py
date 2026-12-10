@@ -121,7 +121,10 @@ class GlitchPopulation:
         Overrides the config's ``sample_rate``.
     """
 
-    def __init__(self, config, sample_rate: float = None):
+    def __init__(self, config, sample_rate: float = None, f_low: float = None):
+        # f_low (Hz): the dataset's glitch_f_low, given to the generators that take it (gaussian_blip caps its
+        # tau with it, so that a blip stays a blip once cut below f_low); None leaves every generator as it was
+        self.f_low = None if f_low is None else float(f_low)
         if isinstance(config, (str, Path)):
             import yaml
             with open(config) as f:
@@ -219,6 +222,8 @@ class GlitchPopulation:
             kwargs[key] = torch.exp(low + (high - low) * torch.rand(n, generator=generator, dtype=torch.float64))
         if gen != "scattered_light_arch":
             kwargs.setdefault("t0", c["duration"] / 2)          # centred: injection time = glitch time
+        if self.f_low is not None and "f_low" in inspect.signature(GENERATORS[gen]).parameters:
+            kwargs.setdefault("f_low", self.f_low)
         phase = None
         if "phases" in c:
             choice = torch.randint(len(c["phases"]), (n,), generator=generator)

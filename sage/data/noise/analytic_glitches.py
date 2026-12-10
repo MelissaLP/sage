@@ -52,7 +52,8 @@ Documentation:
     - ``white_noise_burst`` exp(-(t - t0)^2 / tau) times white noise band-passed to
                             [70, 250] Hz (5th-order Butterworth), tau in [1e-4, 1e-2] s^2
                             (McGAN divides by tau, not tau^2: widths of 0.01 to 0.1 s)
-    - ``gaussian_blip``     exp(-(t - t0)^2 / tau^2), tau in [0.01, 0.05] s
+    - ``gaussian_blip``     exp(-(t - t0)^2 / tau^2), tau in [0.01, 0.05] s; with ``f_low``, tau is
+                            capped at 1 / (pi f_low) so that it stays a blip (see the function)
 
     McGAN's BBH inspiral class is a signal, not a glitch, and is not ported.
 
@@ -238,10 +239,39 @@ def white_noise_burst(n: int, sample_rate: float, duration: float = 1.0, tau=(1e
     return _finish(h, dict(tau=tau, t0=t0), dtype, device, return_params)
 
 
+def _cap_tau(tau, f_low: float):
+    """``tau`` (a range, a number or per-glitch values) with its upper bound at 1 / (pi f_low) (gaussian_blip)."""
+    cap = 1.0 / (math.pi * f_low)
+    if isinstance(tau, Tensor):
+        if (tau > cap).any():
+            raise ValueError(f"gaussian_blip: tau up to {float(tau.max()):.4g} s, above 1 / (pi f_low) = {cap:.4g} s")
+        return tau
+    if isinstance(tau, (int, float)):
+        if tau > cap:
+            raise ValueError(f"gaussian_blip: tau = {tau:.4g} s is above 1 / (pi f_low) = {cap:.4g} s")
+        return tau
+    low, high = tau
+    if low >= cap:
+        raise ValueError(f"gaussian_blip: tau range {tau} starts above 1 / (pi f_low) = {cap:.4g} s")
+    return (low, min(high, cap))
+
+
 def gaussian_blip(n: int, sample_rate: float, duration: float = 1.0, tau=(0.01, 0.05),
-                  t0=(0.4, 0.6), generator: torch.Generator = None, dtype=torch.float32,
+                  t0=(0.4, 0.6), f_low: float = None, generator: torch.Generator = None, dtype=torch.float32,
                   device=None, return_params: bool = False):
-    """``n`` Gaussian pulses exp(-(t - t0)^2 / tau^2) (McGAN's ``gaussianblip``)."""
+    """``n`` Gaussian pulses exp(-(t - t0)^2 / tau^2) (McGAN's ``gaussianblip``).
+
+    Note on ``f_low`` (Hz), the lowest frequency the dataset keeps (``glitch_f_low``): the pulse's spectrum is
+    |g(f)| = sqrt(pi) tau exp(-(pi f tau)^2), centred on 0 Hz, and the share of its energy above f_low is
+    erfc(sqrt(2) pi tau f_low). McGAN draws tau in [0.01, 0.05] s for bare shapes, with no detector band. Cut at
+    f_low = 10 Hz, a 50 ms pulse keeps 0.2 % of its energy; scaled back to its SNR, what is left is a ringing line
+    just above f_low lasting most of a second, no longer a blip (the cut is a step in frequency). With ``f_low``,
+    the upper bound of tau is therefore capped at 1 / (pi f_low), where |g(f_low)| has fallen to 1/e of its peak:
+    32 ms at 10 Hz, 21 ms at 15 Hz. Without it (default) nothing changes. Per-glitch values of tau above the cap
+    raise.
+    """
+    if f_low is not None:
+        tau = _cap_tau(tau, f_low)
     work = torch.float64
     tau, t0 = (_uniform(b, n, generator, work) for b in (tau, t0))
     t = _time(n, sample_rate, duration, device, work)

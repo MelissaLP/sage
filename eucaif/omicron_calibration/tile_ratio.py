@@ -33,7 +33,7 @@ import pandas as pd
 import torch
 import yaml
 
-from sage.data.noise import GlitchPopulation, sample_synthetic_noise
+from sage.data.noise import GlitchPopulation, load_asd_txt, sample_synthetic_noise
 from sage.data.noise.glitch_noise import _resample_asd
 
 SAMPLE_RATE = 4096.0  # Hz: the glitches' content stays below 1 kHz, so Omicron's 16384 Hz changes nothing here
@@ -46,8 +46,7 @@ F_STEP = 1.01  # ratio between consecutive tile frequencies
 def load_asd(spec: str):
     """Return an ASD for sample_synthetic_noise: a name as is, or a two-column text file as (freqs, values)."""
     if spec.endswith((".txt", ".dat")):
-        frequencies, values = np.loadtxt(spec, unpack=True)
-        return (frequencies, values)
+        return load_asd_txt(spec)  # zero below its first frequency, as v2's noise
     return spec
 
 
@@ -99,15 +98,17 @@ def main():
     parser.add_argument("--classes", nargs="*", help="default: every class of the config")
     parser.add_argument("--per-class", type=int, default=40)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--f-low", type=float, nargs="+", default=[0.0, F_LOW],
+                        help="low-frequency cuts (Hz) applied before the SNR is set; 0 for none")
     parser.add_argument("--out", required=True, help="csv: class, f_low, r and every parameter")
     args = parser.parse_args()
     config = yaml.safe_load(Path(args.config).read_text())
-    population = GlitchPopulation(config, sample_rate=SAMPLE_RATE)
     asd_spec = load_asd(args.asd)
     rows = []
     for name in args.classes or list(config["classes"]):
-        window = max(4.0, 2 * population.classes[name]["duration"])
-        for f_low in (None, F_LOW):  # as the calibration run, and as the training datasets (glitch_f_low)
+        window = max(4.0, 2 * config["classes"][name].get("duration", 1.0))
+        for f_low in [value or None for value in args.f_low]:  # 0: no cut, as the first calibration run
+            population = GlitchPopulation(config, sample_rate=SAMPLE_RATE, f_low=f_low)  # caps GaussianBlip's tau
             generator = torch.Generator().manual_seed(args.seed)  # the same glitches for both cuts
             series, params = whitened_glitches(population, name, args.per_class, asd_spec, window, f_low, generator)
             ratios = tile_ratio(series).numpy()

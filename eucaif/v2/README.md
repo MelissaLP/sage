@@ -33,12 +33,13 @@ picks its Q per detector (gwpy's behaviour), so H1 and L1 can differ. Made, with
 
 ## The config (`eucaif/v2/eucaif_v2.yaml`)
 
-- `data`: detectors and ASDs, sample rate (2048 Hz), frame length (2 s), `q_padding` (1 s on each
+- `data`: detectors and ASDs (since v2.4 the measured O3 curves of H1 and L1, LIGO-T2000012, in `asd/`; see
+  "Noise spectra" below), sample rate (2048 Hz), frame length (2 s), `q_padding` (1 s on each
   side, for the Q-transform; the transform is circular, so the padding absorbs its wrap-around),
   `signal_padding` (4 s generated on each side for the BBH inspiral and the whitening), whitening.
 - `signal`: v1's prior (`sage_eucaif_waveform.yaml`), with `tc` moved into the frame
   (`tc_in_frame`), and optional SNR rescaling (`snr_range`; `null` keeps v1's physical distances,
-  network SNR median ~9).
+  network SNR median ~9 with v2.3's design noise, lower with v2.4's O3 noise).
 - `glitches`: the population file (`sage_analytic_glitches.yaml`), the fraction of
   (example, detector) pairs with glitches (`probability`, 0.5), how many when present
   (`per_window`, 1-3), and their low-frequency cut. Glitches are independent in H1 and L1
@@ -164,7 +165,7 @@ glitches/...        time (s from the stored-window start), snr, snr_in_frame and
                     SNR inside the 2 s frame and the share of SNR^2 there; files written after
                     v2.3 only), and the generator parameters
 attrs               v1's, plus eucaif_v2_config (the full YAML), frame_slice, glitch_population,
-                    dataset_version = "eucaif v2.3" ("eucaif v2.2" / "eucaif v2.1" / "eucaif v2" in older files)
+                    dataset_version = "eucaif v2.4" ("eucaif v2.3" / "eucaif v2.2" / "eucaif v2.1" / "eucaif v2" in older files)
 ```
 
 About 0.13 MB per example in float32 (strain and glitches): 10,000 examples are ~1.3 GB.
@@ -177,6 +178,25 @@ python eucaif/inspect_dataset.py check FILE            # consistency checks; exi
 python eucaif/inspect_dataset.py example FILE 12 --fig ex12.png   # labels, glitches, time series + Q-scan
 ```
 
+## Noise spectra (since v2.4)
+
+`data.asd` takes, per detector, an analytic name (`sage.data.noise.available_asds`) or a two-column text file
+(frequency, ASD) relative to the config. v2.4 uses the measured O3 sensitivities of LIGO-T2000012,
+`asd/aligo_O3actual_H1.txt` and `asd/aligo_O3actual_L1.txt` (10–5000 Hz every 0.25 Hz):
+
+- **Why the measured curves:** the glitch SNRs come from Gravity Spy's O3a, which Omicron measured against that
+  noise. PyCBC's only O3 curve by name, `aLIGOO3LowT1800545`, is a 2018 projection, the same for H1 and L1: close
+  to L1 above 30 Hz, but 10–1000 times lower than the measured noise between 10 and 25 Hz, where low-frequency
+  glitches live.
+- **Below 10 Hz the ASD is zero** (`sage.data.noise.load_asd_txt`): no noise, and no SNR counted there. Without it,
+  SAGE would hold the 10 Hz value down to 0 Hz, a detector far quieter than a real one, and a glitch's energy below
+  10 Hz would count in its optimal SNR (`sage/data/noise/OMICRON_SNR.md`).
+- **10 Hz everywhere:** whitening high-pass, glitch cut (`glitches.f_low`) and Q-transform range start at 10 Hz
+  (15 Hz until v2.3). The BBH SNR still starts at 20 Hz (`signal_low_frequency_cutoff`).
+- **GaussianBlip** keeps McGAN's tau range in the population file, but SAGE caps it at 1 / (pi f_low) = 32 ms
+  (`gaussian_blip`'s `f_low`): wider pulses have almost all their energy below 10 Hz and, cut there, become a
+  ringing line instead of a blip.
+
 ## Reproducibility and version
 
 Data are determined by the code version, the config, the seed and the command, all stored in the
@@ -188,14 +208,16 @@ clean checkout of it, so `sage_version` in the file is the tag. Each release reg
 | `eucaif-dataset-v2.0` | GWForge sine-Gaussians for Blip, Tomte, Blip_Low_Frequency; no Koi_Fish |
 | `eucaif-dataset-v2.1` | Antiglitch for Blip, Tomte, Blip_Low_Frequency and Koi_Fish |
 | v2.2 (current code; tag `eucaif-dataset-v2.2` still to be made) | SAGE `main` merged: BBH waveforms from its IMRPhenomPv2 (LAL's time correction, tc and taper conventions) and PyCBC's chirp-distance convention (distances ~1.3% lower, SNRs ~1.3% higher); whitening as gwpy >= 4 (5e-4 from v2.1's gwpy-3 whitening). Glitches and noise as v2.1 apart from the whitening change. Generation ~20% slower. |
-| v2.3 (current code; tag `eucaif-dataset-v2.3`) | analytic glitches injected as **strain** (as Antiglitch, ArchEnemy and McGAN define them), not as whitened shapes: whitened, their power moves to where the detector is most sensitive (an Antiglitch Blip with f0 = 12 Hz now peaks near 60 Hz, as in Antiglitch's fits). Same classes, times and SNRs; BBH and noise as v2.2. |
+| v2.3 (tag `eucaif-dataset-v2.3`) | analytic glitches injected as **strain** (as Antiglitch, ArchEnemy and McGAN define them), not as whitened shapes: whitened, their power moves to where the detector is most sensitive (an Antiglitch Blip with f0 = 12 Hz now peaks near 60 Hz, as in Antiglitch's fits). Same classes, times and SNRs; BBH and noise as v2.2. |
+| v2.4 (current code; tag `eucaif-dataset-v2.4` still to be made) | the measured O3 noise of H1 and L1 (LIGO-T2000012) instead of `aLIGOZeroDetHighPower`, zero below 10 Hz; whitening, glitch cut and Q-transforms from 10 Hz (were 15 Hz); GaussianBlip's tau capped at 32 ms. Everything changes: O3 noise is louder than the design curve, so the BBH signals, at physical distances, have lower SNRs. |
 
 Same seeds therefore give different BBH examples in v2.1 and v2.2, and different glitch shapes (same
 classes, times and SNRs) in v2.2 and v2.3; noise-only examples without glitches differ only by the whitening change.
 
 ## Caveats
 
-- Idealised noise (one analytic PSD, stationary, Gaussian) and idealised whitening (exact ASD), as v1.
+- Idealised noise (one measured O3 PSD per detector, stationary, Gaussian; v2.3: one analytic PSD) and idealised
+  whitening (exact ASD), as v1.
 - Glitches are analytic shapes with realistic rates and frequency ranges, not real glitches; several
   frequent O3a classes are missing (see above).
 - Gravity Spy SNRs are Omicron SNRs above 7.5; the SNR indices are applied to the optimal SNR on

@@ -36,7 +36,7 @@ from torch.utils.data import IterableDataset, get_worker_info
 
 from eucaif.v1.make_whitened_examples import WhitenedExampleGenerator, write_dataset
 from sage.core.config import register_configs
-from sage.data.noise import GlitchPopulation
+from sage.data.noise import GlitchPopulation, load_asd_txt
 from sage.dsp.qtransform import QTransform
 
 KEYS = ("x", "y", "glitch_whitened", "signal_whitened", "n_glitches", "snr", "snr_det", "tc")
@@ -88,6 +88,12 @@ def _prior_with_tc(cfg, tmpdir):
     return path
 
 
+def _asds(cfg):
+    """data.asd, one per detector: an analytic name as is, or a two-column text file (relative to the config) as a
+    (freqs, values) pair, zero below its first frequency (load_asd_txt: not held flat down to 0 Hz)."""
+    return [load_asd_txt(cfg["_dir"] / spec) if str(spec).endswith(".txt") else spec for spec in cfg["data"]["asd"]]
+
+
 def _populations(cfg):
     """The O3a glitches, and the non-physical (McGAN) group if configured: two independent populations
     drawn from the same population file, with disjoint classes."""
@@ -100,8 +106,9 @@ def _populations(cfg):
     if unknown:
         raise ValueError(f"nonphysical_glitches: classes {sorted(unknown)} not in {g['population']}")
     physical = {k: v for k, v in base["classes"].items() if k not in names}
+    # f_low: GaussianBlip's tau is capped at 1 / (pi f_low), so that it stays a blip once cut (gaussian_blip)
     pops = [GlitchPopulation(dict(base, classes=physical, glitches_per_segment=list(g["per_window"]),
-                                  segment_probability=float(g["probability"]), **common))]
+                                  segment_probability=float(g["probability"]), **common), f_low=g.get("f_low"))]
     if names and float(extra.get("probability", 1.0)) > 0:
         like = base["classes"][extra["snr_like"]] if extra.get("snr_like") else {}
         classes = {}
@@ -113,7 +120,8 @@ def _populations(cfg):
                 c.update(snr_range=like["snr_range"], snr_index=like["snr_index"])
             classes[k] = c
         pops.append(GlitchPopulation(dict(classes=classes, glitches_per_segment=list(extra.get("per_window", [1, 1])),
-                                          segment_probability=float(extra.get("probability", 1.0)), **common)))
+                                          segment_probability=float(extra.get("probability", 1.0)), **common),
+                                     f_low=g.get("f_low")))
     return pops
 
 
@@ -124,7 +132,7 @@ def make_generator(config, seed=0, device="cpu", dtype=torch.float32, batch_size
     d = cfg["data"]
     tmp = tempfile.TemporaryDirectory()            # holds the v2 prior while the generator lives
     gen = WhitenedExampleGenerator(
-        _prior_with_tc(cfg, tmp.name), asd_names=d["asd"], snr_range=cfg["signal"].get("snr_range"),
+        _prior_with_tc(cfg, tmp.name), asd_names=_asds(cfg), snr_range=cfg["signal"].get("snr_range"),
         fduration=float(d["whitening_fduration"]), highpass=d["whitening_highpass"], dtype=dtype,
         seed=seed, merger_margin=d["q_padding"] + 0.25, glitches=_populations(cfg),
         glitch_f_low=cfg["glitches"].get("f_low"),
@@ -133,8 +141,10 @@ def make_generator(config, seed=0, device="cpu", dtype=torch.float32, batch_size
     gen.frame_slice = (int(round(d["q_padding"] * gen.fs)),
                        int(round((d["q_padding"] + d["frame_length"]) * gen.fs)))
     attrs = gen.attrs
-    gen.attrs = lambda: {**attrs(), "eucaif_v2_config": cfg["_text"], "frame_slice": np.array(gen.frame_slice),
-                         "dataset_version": "eucaif v2.3"}
+    # asd_names as written in the config: the file names, not the (freqs, values) arrays read from them
+    gen.attrs = lambda: {**attrs(), "asd_names": np.array([str(s) for s in d["asd"]], dtype="S"),
+                         "eucaif_v2_config": cfg["_text"], "frame_slice": np.array(gen.frame_slice),
+                         "dataset_version": "eucaif v2.4"}
     return gen
 
 

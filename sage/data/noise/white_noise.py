@@ -78,6 +78,7 @@ __all__ = [
     "BLOCK_SAMPLES",
     "sample_synthetic_noise",
     "available_asds",
+    "load_asd_txt",
     "white_series",
     "coloured_series",
     "white_noise_td",
@@ -563,6 +564,23 @@ def sample_synthetic_noise(duration, asd=None, *, sample_rate=None, batch=None,
         )
         return out_res, asd_res
     return out_res
+
+
+def load_asd_txt(path):
+    """
+    A two-column text file (frequency in Hz, ASD in 1/sqrt(Hz)), e.g. LIGO-T2000012's measured O3 curves, as the
+    ``(freqs, values)`` pair ``sample_synthetic_noise`` takes, with the ASD **zero below the file's first
+    frequency**.
+
+    Why: a ``(freqs, values)`` pair is interpolated with its ends held constant (``_interp_log``), so a curve that
+    starts at 10 Hz would give noise as quiet below 10 Hz as at 10 Hz, far quieter than a detector, and a glitch's
+    energy there would count in its optimal SNR. Zero, as SAGE does for its analytic curves below their cutoff,
+    means no noise and no SNR there: whitening and SNRs skip those bins.
+    """
+    freqs, values = np.loadtxt(path, unpack=True)
+    edge = freqs[0] * (1 - 1e-9)                      # zero up to just below the first point, then the curve
+    return np.concatenate([[0.0, edge], freqs]), np.concatenate([[0.0, 0.0], values])
+
 
 def available_asds(search=None):
     """
