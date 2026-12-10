@@ -17,13 +17,28 @@ numbers, and how much fainter depends on the class.
 
 ## 2. What we expect
 
-Let $h$ be the whitened glitch, in white noise of variance 1. Its optimal SNR is $\rho = \lVert h\rVert$.
+We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 100620, Section 2):
 
-Omicron projects the data on tiles. A tile is a sinusoid of frequency $f_0$ whose window in frequency is the
-bisquare $W(f) = (1-((f-f_0)/\Delta f)^2)^2$, with $\Delta f = f_0\sqrt{11}/Q$, centred at a time $t$. It has two
-quadratures $u$ and $v$ (cosine and sine) of norm 1. Without noise, Omicron's SNR is $r\rho$, where $\hat h = h/\rho$ and
+- $x^\text{wh}(t)$ is the whitened data. For pure noise its power spectral density is 2 at every frequency.
+- A tile is a time $\tau$, a frequency $\phi$ and a quality factor $Q$. Its coefficient is the Q-transform
+  (their Eq. 1)
+  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)\, w(t-\tau,\phi,Q)\, e^{-2i\pi\phi t}\, dt ,$$
+  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8}\,\pi\phi)$. The paper calls $w$ Gaussian. gwpy's
+  Q-transform and the Q-pipeline that Omicron's tiling follows (Chatterji 2005) use a bisquare window in frequency
+  instead, and so does `tile_ratio.py`; the two shapes differ a little.
+- The SNR of a tile (their Eq. 2) is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, and 0 if $|X^\text{wh}|^2 < 2$. A trigger
+  takes the $\hat\rho$ of its loudest tile.
 
-$$r = \max_{Q,\,f_0,\,t} \sqrt{\langle u,\hat h\rangle^2 + \langle v,\hat h\rangle^2} \;\le\; 1 .$$
+Our own symbols: $h$ is the whitened glitch, $\rho$ its optimal SNR (what SAGE sets), and $X_h$ the coefficient of
+the glitch alone. In this normalisation the noise's coefficient is $X_n = n_1 + i n_2$, with $n_1$ and $n_2$
+independent and of variance 1 (so $\langle|X_n|^2\rangle = 2$, which Eq. 2 subtracts). The real and imaginary parts of
+$w\,e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
+$h$ on their plane. On average over the noise, $\hat\rho^2 = |X_h|^2$ in each tile, so for a loud glitch, whose
+loudest tile is the one that best matches it,
+
+$$\hat\rho = r\,\rho, \qquad r = \max_{\tau,\,\phi,\,Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
+
+The tiles' bisquare window is $W(f) = (1-((f-\phi)/\Delta f)^2)^2$, with $\Delta f = \phi\sqrt{11}/Q$.
 
 - **The bound** is Bessel's inequality: a projection is never longer than the vector.
 - **r depends on the shape, not on the SNR.** It equals 1 only for a glitch identical to a tile.
@@ -95,7 +110,7 @@ The efficiency $\eta$ is the measured r divided by the predicted r.
 
 `GlitchPopulation` (`glitch_population.py`) reads an optional `omicron_ratio` for each class.
 - With it, the class's `snr_range` and `snr_index` describe Omicron's SNR, as Gravity Spy's do. Each glitch is
-  injected at the optimal SNR $\rho_\text{Omicron}/r$.
+  injected at the optimal SNR $\hat\rho/r$.
 - `params` carries both SNRs: `snr` (optimal, the one injected) and `snr_omicron`.
 - Without the key nothing changes, so existing configs and datasets are untouched.
 

@@ -24,6 +24,8 @@ Then, on any machine with SAGE (`corrections/` keeps the inputs and outputs of t
 python eucaif/omicron_calibration/tile_ratio.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class 60 --out tile_ratio.csv
 # 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of sage/data/noise/OMICRON_SNR.md
 python eucaif/omicron_calibration/fit_corrections.py tile_ratio.csv results/calibration.json --out-dir corrections
+# 6. the fits, step by step, one figure per class (Omicron_calibration.md); --simulate 0.8 instead draws a toy class
+python eucaif/omicron_calibration/fit_steps.py --matched results/matched.csv --out-dir results/fit_steps
 ```
 
 The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 6.

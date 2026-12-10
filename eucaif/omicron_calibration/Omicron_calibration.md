@@ -11,19 +11,33 @@ two the same?
 
 ## What we expect
 
-Let $h$ be the whitened glitch, in white noise of variance 1. Its optimal SNR is $\rho_\text{true} = \lVert h\rVert$.
-Omicron projects the data onto tiles: sine-Gaussians $j$ with two orthogonal quadratures $u_j$ and $v_j$ of norm 1
-(cosine and sine). Its SNR is that of the loudest tile. Without noise, with $\hat h = h/\lVert h\rVert$,
+We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 100620, Section 2):
 
-$$\rho_\text{Omicron} = r\,\rho_\text{true}, \qquad
-r = \max_j \sqrt{\langle u_j,\hat h\rangle^2 + \langle v_j,\hat h\rangle^2} \le 1 .$$
+- $x^\text{wh}(t)$ is the whitened data. For pure noise its power spectral density is 2 at every frequency.
+- A tile is a time $\tau$, a frequency $\phi$ and a quality factor $Q$. Its coefficient is the Q-transform
+  (their Eq. 1)
+  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)\, w(t-\tau,\phi,Q)\, e^{-2i\pi\phi t}\, dt ,$$
+  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8}\,\pi\phi)$. The paper calls $w$ Gaussian. gwpy's
+  Q-transform and the Q-pipeline that Omicron's tiling follows (Chatterji 2005) use a bisquare window in frequency
+  instead, and so does `tile_ratio.py`; the two shapes differ a little.
+- The SNR of a tile (their Eq. 2) is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, and 0 if $|X^\text{wh}|^2 < 2$. A trigger
+  takes the $\hat\rho$ of its loudest tile.
+
+Our own symbols: $h$ is the whitened glitch, $\rho$ its optimal SNR (what SAGE sets), and $X_h$ the coefficient of
+the glitch alone. In this normalisation the noise's coefficient is $X_n = n_1 + i n_2$, with $n_1$ and $n_2$
+independent and of variance 1 (so $\langle|X_n|^2\rangle = 2$, which Eq. 2 subtracts). The real and imaginary parts of
+$w\,e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
+$h$ on their plane. On average over the noise, $\hat\rho^2 = |X_h|^2$ in each tile, so for a loud glitch, whose
+loudest tile is the one that best matches it,
+
+$$\hat\rho = r\,\rho, \qquad r = \max_{\tau,\,\phi,\,Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
 
 - **The bound** is Bessel's inequality: a projection can't be longer than the vector.
 - **$r$ depends on the glitch's shape, not on its SNR.** It is 1 only for a glitch identical to a tile.
 - **For a sine-Gaussian, $r \ge \sqrt{0.8} = 0.89$:** Omicron's tile spacing (`mismatch-max = 0.2`) allows a loss of up to
   20% of the energy, if the glitch's $Q$ and frequency are in its range.
-- **Approximate:** Omicron also estimates the noise spectrum from the data, and noise changes the SNR of each tile. As
-  Omicron keeps the loudest one, noise tends to raise the SNR of faint glitches.
+- **With noise it is approximate:** noise changes each tile's $\hat\rho$, and Omicron keeps the loudest, so faint
+  glitches come out louder ("The fits, step by step", step 4).
 
 ## What we did
 
@@ -38,9 +52,17 @@ Omicron made 15 553 triggers. A first look with 10 glitches per class (865 trigg
 
 ## Results
 
-Median $r$ by optimal SNR, for the glitches found. *Found* is the share of glitches with a trigger, and *noise* the
-share of matches where nothing was injected. The power law is the least-squares fit
-$\rho_\text{Omicron} = a\,\rho_\text{true}^{\,b}$ in log-log.
+Each glitch $i$ that Omicron found gives a ratio $q_i = \hat\rho_i/\rho_i$. The columns are:
+
+- **5–8 to 80–200:** bins of the optimal SNR $\rho$. Each cell is the median of $q_i$ over the glitches found in that
+  bin.
+- **$r$ (12–200):** the mean of the four medians from 12 to 200, the class's ratio.
+- **Power law:** the least-squares straight line through all found glitches in log-log, $\hat\rho = a\rho^b$, written
+  $a\,x^b$ with $x = \rho$.
+- **Found:** the share of injected glitches with a trigger in their window.
+- **Noise:** the share of windows with nothing injected that still hold a trigger, so how often a match is noise.
+
+How each one is computed, with a figure of the steps: "The fits, step by step".
 
 | Class | 5–8 | 8–12 | 12–20 | 20–40 | 40–80 | 80–200 | $r$ (12–200) | Power law | Found | Noise |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -69,30 +91,35 @@ $\rho_\text{Omicron} = a\,\rho_\text{true}^{\,b}$ in log-log.
 
 ## The fits, step by step
 
-What `match_triggers.py` and `plot_fits.py` compute, for one class with glitches $i = 1, \dots, N$.
+What `match_triggers.py` computes for one class, with glitches $i = 1, \dots, N$. `fit_steps.py` draws the steps
+for each class. The figure shows them on a **simulated** toy class whose true ratio is $r = 0.8$ at every SNR: Omicron's
+estimator (Eq. 2) on 12 noisy tiles per glitch, the threshold, and noise triggers (details in the script). So we know
+what the fits should give. To draw the real classes, run it on `matched.csv` (README, step 6).
 
-**1. One ratio per glitch.** Glitch $i$ is injected at optimal SNR $\rho_i$. If Omicron finds it (step 5), it reports
-$\rho_{\text{O},i}$, and we keep
+![The fit's steps on a simulated class](../../docs/_static/omicron_snr/fit_steps_simulated.png)
 
-$$q_i = \frac{\rho_{\text{O},i}}{\rho_i} .$$
+**1. One ratio per glitch.** Glitch $i$ is injected at optimal SNR $\rho_i$. If Omicron finds it (step 5), it
+reports $\hat\rho_i$, and we keep
 
-Without noise, $q_i$ would be the $r$ of glitch $i$'s shape (What we expect).
+$$q_i = \frac{\hat\rho_i}{\rho_i} .$$
 
-**2. Medians per bin.** The glitches are grouped by $\rho_i$ into the bins 5–8, 8–12, 12–20, 20–40, 40–80 and 80–200. In
-each bin we take the median of the $q_i$ and its 16th and 84th percentiles; for a Gaussian these are $\mu\pm\sigma$. We use
-the median, not the mean, because a few glitches are matched to a noise trigger (step 5) and get any $q_i$: the median
-moves little when such outliers are added, the mean as much as they like.
+Panel 1 shows $\hat\rho_i$ against $\rho_i$. Without noise, every point would lie on the line $\hat\rho = r\rho$.
 
-**3. The class's $r$.** Above $\rho = 12$ the medians don't change with $\rho$, as expected for $r$ fixed by the shape.
-So $r$ is the plain mean of the four medians $m_k$ of the bins from 12 to 200:
+**2. Medians per bin.** The glitches are grouped by $\rho_i$ into the bins 5–8, 8–12, 12–20, 20–40, 40–80 and
+80–200. In each bin we take the median of the $q_i$ and its 16th and 84th percentiles; for a Gaussian these are
+$\mu\pm\sigma$ (panel 2, blue). We use the median, not the mean, because a few glitches are matched to a noise trigger
+(step 5) and get any $q_i$: adding such outliers moves the median little, and the mean as much as they like.
 
-$$r = \frac{1}{4}\sum_{k=1}^{4} m_k .$$
+**3. The class's $r$.** Above $\rho = 12$ the medians don't change with $\rho$, as expected for $r$ fixed by the
+shape. So $r$ is the plain mean of the four medians $m_k$ of the bins from 12 to 200,
 
-This is the bold column of the table, and the input of `fit_corrections.py`.
+$$r = \frac{1}{4}\sum_{k=1}^{4} m_k ,$$
 
-**4. The power law.** As a second description we fit $\rho_\text{O} = a\,\rho^{\,b}$ to all found glitches. Taking logs,
-$y_i = \ln\rho_{\text{O},i}$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b\,x$, and least squares
-minimises
+the black line of panels 1 and 2. In the toy it gives back 0.80. It is the bold column of the table and the input of
+`fit_corrections.py`.
+
+**4. The power law.** As a second description we fit $\hat\rho = a\,\rho^{\,b}$ to all found glitches. Taking logs,
+$y_i = \ln\hat\rho_i$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b\,x$, and least squares minimises
 
 $$S(a, b) = \sum_i \left(y_i - \ln a - b\,x_i\right)^2 .$$
 
@@ -104,34 +131,43 @@ with $\bar x$ and $\bar y$ the means (`np.polyfit(x, y, 1)`). Dividing by $\rho$
 
 $$q(\rho) = a\,\rho^{\,b-1} ,$$
 
-the orange curve of `plot_fits.py`. It is constant only if $b = 1$, and then $a = r$. If $b < 1$ the ratio falls
-forever: GaussianBlip's $1.01\,\rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is
-0.89. That is why we use $r$.
+the orange curve. It is constant only if $b = 1$, and then $a = r$. In the toy the fit gives $a = 0.90$ and $b = 0.97$,
+although the true ratio is 0.80 at every SNR. If $b < 1$ the predicted ratio keeps falling: GaussianBlip's
+$1.01\,\rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is 0.89. That is why
+we use $r$.
 
-**Why $b < 1$: noise lifts the faint glitches.** In a tile, Omicron measures the two quadratures
-$z = r\rho\,e^{i\varphi} + n$, where $n = n_1 + i n_2$ is the noise's projection. If $n_1$ and $n_2$ are independent with
-unit variance,
+**Why $b < 1$: the faint glitches we find are the ones noise lifted.** In one tile, noise doesn't raise $\hat\rho$
+on average. With $X^\text{wh} = X_h + n_1 + i n_2$,
 
-$$\langle |z|^2 \rangle = r^2\rho^2 + 2 \quad\Rightarrow\quad q \approx \sqrt{r^2 + 2/\rho^2} ,$$
+$$\langle |X^\text{wh}|^2 \rangle = |X_h|^2 + 2 \quad\Rightarrow\quad \langle \hat\rho^2 \rangle = |X_h|^2 ,$$
 
-which tends to $r$ for loud glitches but is larger near the threshold. Two effects add to it: Omicron keeps the loudest
-of many tiles, each with its own noise, and we only see glitches with $\rho_\text{O} > 5$, so near the threshold only those
-that noise pushed up. The faint points are lifted, so in log-log the line through all points tilts: $b < 1$ and $a > r$
-(compare the power-law and $r$ columns). How Omicron normalises its SNR changes the $2/\rho^2$ term a little, not this
-conclusion.
+exact except where Eq. 2 sets $\hat\rho$ to 0, that is when $|X^\text{wh}|^2 < 2$. Three selections lift the faint
+glitches instead:
 
-**5. Matching and the noise column.** A glitch at time $t_i$ is matched to the loudest trigger within $\pm w$ of it, with
-$w$ half the class's duration (at least 0.25 s). Noise triggers arrive at random, about $\lambda = 0.33$ per second
-(15 553 in about 46 000 s). For a Poisson process the chance of none in a window of length $2w$ is $e^{-2\lambda w}$,
-so a window lands on a noise trigger with probability
+- **The loudest tile:** Omicron keeps the loudest of the tiles that see the glitch, each with its own noise. On
+  average, the maximum of several noisy values is above the largest of their means.
+- **The threshold:** only triggers with $\hat\rho \ge 5$ exist. At $\rho = 6$ and $r = 0.8$, $r\rho = 4.8$, so a
+  glitch is found only if noise pushed it up. The ones found have $q > r$ (about 0.9 in the toy's first bin), and the
+  others are missing (panel 3).
+- **Noise triggers:** a noise trigger louder than the glitch takes its place (step 5).
 
-$$p_\text{noise} = 1 - e^{-2\lambda w} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (w = 0.25\ \text{s}) .$$
+For loud glitches all three are small, because noise moves $\hat\rho$ by about 1 out of $r\rho$. So only the faint
+points are lifted, and the straight line through all of them in log-log tilts: $b < 1$ and $a > r$ (compare the
+power-law and $r$ columns).
 
-`match_triggers.py` measures it the same way, by matching the empty times between injections; that is the noise column.
+**5. Matching and the noise column.** A glitch at time $t_i$ is matched to the loudest trigger within $\pm\Delta t$
+of it, with $\Delta t$ half the class's duration (at least 0.25 s). Noise triggers arrive at random, about
+$\lambda = 0.33$ per second (15 553 in about 46 000 s). For a Poisson process the chance of none in a window of length
+$2\Delta t$ is $e^{-2\lambda\Delta t}$, so a window holds a noise trigger with probability
+
+$$p_\text{noise} = 1 - e^{-2\lambda\Delta t} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (\Delta t = 0.25\ \text{s}) .$$
+
+`match_triggers.py` measures it directly, with the same search at the empty times halfway between injections: that
+is the noise column.
 
 ## What it means
 
-The correction is $\rho_\text{true} = \rho_\text{Omicron}/r$: Gravity Spy's SNRs should be multiplied by 1.05
+The correction is $\rho = \hat\rho/r$: Gravity Spy's SNRs should be multiplied by 1.05
 (SineGaussian) to 1.23 (Blip), 1.56 (ScatteredLight) and 2.0 (WhiteNoiseBurst) before SAGE uses them as optimal SNRs.
 An arch listed at SNR 12 should be simulated at 19; SAGE now uses 12. So SAGE's glitches are probably too faint, mostly ScatteredLight and
 WhiteNoiseBurst. These are also trencadis's worst classes, so it may do better on real ones (untested).
