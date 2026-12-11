@@ -49,14 +49,6 @@ $r < 1$ (`eucaif/omicron_calibration/OMICRON_SNR.md`). For the 3874 glitches Ant
 (both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
 measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/Omicron_calibration.md`).
 
-**A different setup: Udall and Davis [5].** They also fit a parametric glitch model to whitened data with a Gaussian
-likelihood in frequency, $\ln L = -\frac12\sum_k \left[|h_k(\theta) - d_k|^2/\sigma_k^2 + \ln(2\pi\sigma_k^2)\right]$ ($k$ a
-frequency bin, $\sigma_k$ the noise's ASD there), but for scattered light (section 4.2), not short glitches. They sample the full
-posterior (Bilby with dynesty, 20 minutes to 13 hours per glitch), with priors centred on values read by eye from a
-spectrogram, on two events (one O2, one under GW191109 in O3, both L1) and four injections. Antiglitch fits thousands
-of Gravity Spy glitches quickly. Udall and Davis report no SNR and compare with neither Omicron nor Gravity Spy, so
-they give no check of $r$.
-
 ## 4. Scattered-light arches (ArchEnemy)
 
 ### 4.1 The physics of one arch
@@ -80,6 +72,25 @@ $$h(t) = A \sin\left(\frac{f_f}{f_\text{rep}}\sin(2\pi f_\text{rep} t) + \phi\ri
 
 tapered with a Tukey window ($\alpha = 0.2$). In v2, $f_f$ is 18.5–38 Hz (Gravity Spy's O3a peak frequencies [4]) and
 $T$ 1.8–3.5 s.
+
+**Udall and Davis [5]: the same arch, a different setup.** Their single arch (their Eq. 4) is ArchEnemy's template,
+with $f_\text{harm}$ for $f_f$ and $f_\text{mod}$ for $f_\text{rep}$, and the same Tukey taper; it appeared on arXiv two
+months before ArchEnemy. What differs is what they do with it:
+
+| | ArchEnemy [3] | Udall and Davis [5] |
+|---|---|---|
+| Goal | find and subtract scattering automatically | model a few scattering glitches in full |
+| Model | one arch per template; harmonics found one at a time, each its own trigger | $N$ harmonics fitted jointly (section 4.2), one $f_\text{mod}$ and centre |
+| Method | matched filter over a template bank in $(f_f, T)$; the loudest arch first, then its harmonics | Bayesian: Gaussian likelihood in frequency, nested sampling (Bilby with dynesty), 20 min to 13 h per glitch |
+| Priors or bank | bank over $f_f$ and $T$ | uniform, centred on values read by eye from a spectrogram |
+| Data | all of O3b, H1 and L1 (1306–2749 rows per detector) | one O2 event and one under GW191109 (both L1), four injections |
+| SNR | matched-filter SNR per arch (section 4.4) | none |
+
+Their likelihood is $\ln L = -\frac12\sum_k \left[|h_k(\theta) - d_k|^2/\sigma_k^2 + \ln(2\pi\sigma_k^2)\right]$, with $k$ a
+frequency bin and $\sigma_k$ the noise's ASD there. For Gaussian noise, maximising it over amplitude and phase is
+matched filtering, so the two share the statistic; ArchEnemy maximises over a bank, Udall and Davis sample a posterior
+over many more parameters. Without an SNR or a Gravity Spy match, Udall and Davis give no check of Omicron's $r$; their
+use here is the joint harmonic model (section 4.2) and the arch count (section 4.3).
 
 ### 4.2 Sets of arches: harmonics and trains
 
