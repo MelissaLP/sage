@@ -57,8 +57,9 @@ The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 7.
 
 ## The calibration of eucaif v2.4 (Omicron and sgnax)
 
-v2.4's own glitches (`sage_v2_calibration.yaml`: v2's population plus SineGaussian, the reference class) on L1's O3
-noise, cut at 10 Hz before the SNR is set, as v2.4 makes them. Because the cut is the data's, Omicron measures r
+v2.4's own glitches (`sage_v2_calibration.yaml`: v2's population plus SineGaussian, the reference class, and five
+classes of sets of scattered-light arches, `../../sage/data/noise/ANALYTIC_GLITCHES.md`) on L1's O3 noise, cut at
+10 Hz before the SNR is set, as v2.4 makes them. Because the cut is the data's, Omicron measures r
 directly. sgnax, the successor of SNAX, analyses the same frames; its Q-transform search has Omicron's tiles and SNR
 definition, so the two can be compared glitch by glitch. On `ldas-grid`, after `cd ~/sage && git pull`:
 
@@ -66,7 +67,7 @@ definition, so the two can be compared glitch by glitch. On `ldas-grid`, after `
 mkdir -p ~/GANs/omicron_v24/logs && cp ~/GANs/omicron_calibration/aligo_O3actual_L1.txt ~/GANs/omicron_v24/
 cd ~/sage/eucaif/omicron_calibration
 
-# 1. frames: 9 classes x 300
+# 1. frames: 14 classes x 300 (about 66 frames of 1024 s)
 condor_submit run=$HOME/GANs/omicron_v24 per_class=300 config=eucaif/omicron_calibration/sage_v2_calibration.yaml "options=--f-low 10" make_injections.sub
 
 # 2a. Omicron
