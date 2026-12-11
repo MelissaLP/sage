@@ -149,10 +149,10 @@ lowest arch fits a lowest visible arch that is not the first harmonic, as ArchEn
 (section 4.3). Their model has no trains: their "arches" are harmonics. In their O2 event all 8 modelled arches are
 inconsistent with zero, against 6 visible in the spectrogram.
 
-SAGE takes the physical part of it: `lowest_harmonic` $= m$ (opt-in, default 1) puts the arches at $(m + k - 1) f_f / m$,
-the harmonics of a fundamental $f_f/m$ below the band, so $f_\text{diff} = f_f/m$ ($m = 2$: $f_f$, $3/2 f_f$, $2 f_f$).
-Note: their free $f_\text{diff}$, offsets $\delta f_{\text{harm},k}$ and amplitudes absorb imperfect real arches, not
-physics; adopt them later to simulate messy real data.
+A lowest visible arch that is harmonic $m$ needs no new parameter: it is SAGE's stack with the fundamental $f_f$ low
+enough for the whitening to hide harmonics $1, \dots, m-1$ (section 4.6). Note: their free $f_\text{diff}$, offsets
+$\delta f_{\text{harm},k}$ and amplitudes absorb imperfect real arches, not physics; adopt them later to simulate
+messy real data.
 
 ### 4.3 How many: ArchEnemy's O3b events
 
@@ -203,7 +203,7 @@ O3 noise and v2's arches, at equal strain amplitude $\rho(2f_f)/\rho(f_f)$ is 3.
 $\rho(3f_f)/\rho(2f_f)$ is 1.5. So `harmonic_ratio = 0.2` (the default) gives SNR ratios of about 0.8 and 0.3.
 
 The calibration's `ScatteredLightSet` class draws harmonics with $[0.76, 0.15, 0.06, 0.03]$ and trains with
-$[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3).
+$[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3). These numbers are an approximation (section 4.6).
 
 ### 4.4 ArchEnemy's SNR and Gravity Spy's
 
@@ -239,6 +239,54 @@ The ideal-tile model of `eucaif/omicron_calibration/OMICRON_SNR.md` (Section 3) 
 glitches each:
 
 *Pending: filled in when `tile_ratio.py` finishes.*
+
+### 4.6 Technical note: physics and ArchEnemy, mixed by design
+
+SAGE's scattered light (with gengli's data from 11 December 2026) takes its **form** from the physics of section 4.2
+and its **numbers** from ArchEnemy's O3b detections (section 4.3). The two describe different things, so the numbers
+are an approximation.
+
+**The form.** Light scattered $k$ times has phase $k\Phi(t)$, so a glitch is the stack
+
+$$h(t) = \sum_{k=1}^{N} a_k \sin\left(k \frac{f_f}{f_m}\sin(2\pi f_m t) + \phi_k\right), \qquad a_k = A\,\rho_h^{k-1},$$
+
+with $f_f$ the **fundamental's** fringe frequency, $N$ the number of harmonics, $\rho_h$ the strain ratio per extra
+bounce (`harmonic_ratio`) and independent phases $\phi_k$. Nothing removes the fundamental: when it is low, the
+detector does. The whitened SNR of one arch falls steeply below about 20 Hz (design ASD, $T = 2.6$ s: relative to
+30 Hz, 0.44 at 20 Hz, 0.13 at 12 Hz, 0.04 at 10 Hz, 0.0003 at 8 Hz). Whether the fundamental is hidden then depends
+on the noise and the band, not on a parameter. In O3, with ArchEnemy's 20 Hz band, it often is: ArchEnemy's frequency
+ratios of 3/2 and 4/3 (section 4.3) say its lowest arch is often harmonic 2 or 3. With the design ASD cut at 10 Hz
+(gengli), it mostly is not: in 600 simulated stacks (the settings of point 5) the fundamental has at least a quarter
+of the loudest arch's SNR in 98%, and the visible spacing is mostly $2\times$. The fundamental starts at 10 Hz: one arch below that has almost no power above the
+10 Hz cut (none at 8 Hz), and rescaling it to the drawn SNR would give an absurd strain.
+
+**The numbers, and why they are approximate.**
+
+1. **ArchEnemy counts visible arches, SAGE draws physical ones.** Its $N_h$ (section 4.3) counts arches above its
+   20 Hz band and SNR limit of 8, found one at a time with a single-arch template. SAGE's $N$ counts harmonics from
+   the fundamental, some of them hidden. The two agree only where nothing is hidden, so SAGE's probabilities for $N$
+   are set higher than ArchEnemy's for $N_h$, by judgment, not by a fit.
+2. **The strain ratio is calibrated on one spacing.** $\rho_h$ is set so that neighbouring visible harmonics have
+   ArchEnemy's median SNR ratio of 0.8 (section 4.3). The whitened SNR gain from one harmonic to the next depends on
+   their spacing: with the design ASD and $f_f$ 20–80 Hz, $\rho(2f)/\rho(f) = 1.52$, $\rho(3f/2)/\rho(f) = 1.34$ and
+   $\rho(4f/3)/\rho(f) = 1.26$, so 0.8 needs $\rho_h$ = 0.53, 0.59 or 0.64. gengli uses 0.6, for the 3/2 spacing
+   ArchEnemy sees most; where the spacing is $2\times$ (most of gengli's stacks) this gives about 0.9. One $\rho_h$ for
+   all $k$ is itself a simplification (each bounce loses its own fraction).
+3. **Different detectors and noise.** ArchEnemy's numbers are O3b H1 and L1; gengli's data use the design ASD, more
+   sensitive below 20 Hz, so more of each stack shows there than in O3b.
+4. **ArchEnemy undercounts.** Below its SNR limit, or unlike its template, it finds nothing; Udall and Davis's O2
+   event has at least 8 harmonics [5].
+5. **The fundamental's range is a choice.** With $f_f$ uniform in 10–60 Hz, $N$ drawn with $[0.4, 0.3, 0.2, 0.1]$,
+   $\rho_h = 0.6$ and $T$ 1.8–3.5 s, the lowest visible arch has median 36 Hz (5–95%: 13–58 Hz; ArchEnemy's lowest,
+   in O3 above 20 Hz: 30 Hz) and the visible count is 1, 2, 3, 4 in 45, 28, 18, 10% (ArchEnemy's events: 73–79% one).
+   Neither distribution is fitted.
+
+**What this mixes, on purpose.** The physics fixes what cannot vary (integer harmonics, one $T$ and centre per
+stack, trains with continuous phase); ArchEnemy sets what the physics leaves free (how many, how loud, how often),
+measured in a different parametrisation. The alternative, matching ArchEnemy's visible statistics exactly (the
+`lowest_harmonic` model tried on 11 December), leaves out arches that a real Q-scan would show (a 60 Hz arch drawn as
+harmonic 2 hides a visible 30 Hz fundamental). The test of both is real data: the same statistics measured on O3
+Q-scans with SAGE's injections, or on gengli's samples against Gravity Spy's.
 
 ## 5. Not analytic
 
