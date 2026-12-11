@@ -80,7 +80,7 @@ classes:
     duration: 0.5
 
   ScatteredLight:
-    # Gravity Spy's Scattered_Light as one ArchEnemy arch (Tolley et al. 2023, arXiv:2301.10491);
+    # Gravity Spy's Scattered_Light as one ArchEnemy arch (Tolley et al. 2023, CQG 40 165005, arXiv:2301.10491);
     # the fringe frequency (top of the arch) follows Omicron's peak frequency. O3a: 3.03/h at H1,
     # 1.90/h at L1; peak frequency 18-38 Hz; SNR index 2.39; Omicron durations 1-8.5 s, capped here
     # at 3.5 s so arches fit in 4 s windows (raise timeperiod and duration for longer windows).
