@@ -56,6 +56,13 @@ terms average to 0, so $\langle|X^\text{wh}|^2\rangle = |X_h|^2 + 2$. Subtractin
 $|X_h|^2$. This is the matched filter's $\langle(s,h)^2\rangle = \rho^2 + 1$ for one real template, with two
 quadratures here.
 
+*Unbiased* means right on average: a quantity $\hat\theta$ computed from noisy data estimates $\theta$ without bias if
+its mean over noise realisations is $\theta$, $\langle\hat\theta\rangle = \theta$; the bias is
+$\langle\hat\theta\rangle - \theta$. $|X^\text{wh}|^2$ alone has bias $+2$, and $|X^\text{wh}|^2 - 2$ has none. Two caveats:
+$\hat\rho$ itself is not unbiased, because the mean of a square root is below the square root of the mean
+($\langle\hat\rho\rangle < \sqrt{\langle\hat\rho^2\rangle}$, Jensen's inequality); and the cut at 0 adds a small positive
+bias where $|X_h|^2$ is near 2 (below).
+
 For noise alone, a $\chi^2$ with 2 degrees of freedom is an exponential of mean 2: $P(|X^\text{wh}|^2 > x) = e^{-x/2}$.
 Then:
 
