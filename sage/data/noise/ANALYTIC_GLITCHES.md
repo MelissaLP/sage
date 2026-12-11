@@ -89,17 +89,33 @@ tapered only at the train's ends. Both take a fixed number or probabilities $[P(
 
 ### 4.3 How many: ArchEnemy's O3b events
 
-ArchEnemy searched O3b (`paper_results/subtracted_glitches/{H1,L1}_NO_INJ.txt`, 2749 arches at H1 and 1306 at L1,
-without injections). Its search finds the loudest arch, then looks for harmonics at the same time (±0.05 s, $T$
-within ±10%), clustering triggers in fringe frequency with a 4 Hz window; each harmonic is a separate row.
-Grouping rows at the same time into events, and events closer than $1.5T$ into trains:
+**The data.** ArchEnemy searched O3b without injections; its results are `paper_results/subtracted_glitches/
+{H1,L1}_NO_INJ.txt`, 2749 rows at H1 and 1306 at L1. Each row is one detected arch: its fringe frequency $f_f$,
+period $T$, matched-filter SNR $\rho$ and central time $t_c$. ArchEnemy's search first finds the loudest arch of a
+stretch of data, then looks for harmonics at the same time (within $\pm 0.05$ s, with $T$ within $\pm 10\%$),
+clustering its triggers in fringe frequency with a 4 Hz window. Each harmonic it finds is written as its own row, at
+(almost) the same $t_c$.
 
-| Arches | 1 | 2 | 3 | 4 or more |
+**What we count.** Two groupings of the rows, sorted by time:
+
+- **Event:** rows whose times are within 0.1 s of the previous row (ArchEnemy's own $\pm 0.05$ s window). The rows of
+  one event are arches at the same time and different $f_f$: the harmonics of one scattering. $N_h$ is the number of
+  rows in the event.
+- **Train:** consecutive events whose gap is less than $1.5 T$, so arches that follow each other about one period
+  apart. $N_t$ is the number of events in the train.
+
+The table gives, for each detector, the share of events with $N_h = 1, 2, 3, \dots$ harmonics, and the share of
+trains with $N_t = 1, 2, 3, \dots$ arches (1951 events at H1, 1015 at L1). Each row sums to 1. For example, 0.16 under
+"2" for H1 means that 16% of H1's scattering events have two arches stacked in frequency.
+
+| Share with this many arches | 1 | 2 | 3 | 4 or more |
 |---|---|---|---|---|
-| Harmonics per event, H1 | 0.73 | 0.16 | 0.07 | 0.03 |
-| Harmonics per event, L1 | 0.79 | 0.14 | 0.05 | 0.01 |
-| Arches per train, H1 | 0.76 | 0.16 | 0.05 | 0.03 |
-| Arches per train, L1 | 0.66 | 0.19 | 0.07 | 0.08 |
+| Harmonics per event ($N_h$), H1 | 0.73 | 0.16 | 0.07 | 0.03 |
+| Harmonics per event ($N_h$), L1 | 0.79 | 0.14 | 0.05 | 0.01 |
+| Arches per train ($N_t$), H1 | 0.76 | 0.16 | 0.05 | 0.03 |
+| Arches per train ($N_t$), L1 | 0.66 | 0.19 | 0.07 | 0.08 |
+
+Within the events of more than one arch, with the rows sorted by $f_f$:
 
 - **Frequency ratios.** The median ratio of a harmonic's fringe frequency to the event's lowest is 1.5 = 3/2: the
   lowest arch ArchEnemy found is often the second harmonic, the first being below its band (20 Hz) or its SNR limit
@@ -119,16 +135,25 @@ $[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3).
 
 ### 4.4 ArchEnemy's SNR and Gravity Spy's
 
-ArchEnemy's SNR is a matched filter against one arch, normalised with the PSD (15 Hz cut). Pairing its O3b arches
-with Gravity Spy's `Scattered_Light` triggers within $\pm T/2$ (median offset 0.05 s), the median of Gravity Spy's
-SNR over ArchEnemy's (12–200) is
+**What is compared.** For the same real glitch, ArchEnemy's SNR $\rho_\text{AE}$ (a matched filter against one arch,
+normalised with the PSD, 15 Hz cut) and Gravity Spy's SNR $\hat\rho$ (Omicron's, `OMICRON_SNR.md` in
+`eucaif/omicron_calibration`). If $\rho_\text{AE}$ were the optimal SNR $\rho$, their ratio
+$q = \hat\rho/\rho_\text{AE}$ would be Omicron's $r$ for real scattered light.
 
-| ArchEnemy SNR used | Gravity Spy / ArchEnemy | n |
+**How they are paired.** For each ArchEnemy event (Section 4.3), the loudest Gravity Spy `Scattered_Light` trigger of
+the same detector within $\pm T/2$ of its time (`data_o3b_high_confidence.csv`; median time offset 0.05 s, one trigger
+per event typically). The event's $\rho_\text{AE}$ is either its loudest arch or, since harmonics in separate
+frequency bands are nearly orthogonal, all its arches added in quadrature, $\rho_\text{AE} = \sqrt{\sum_k \rho_k^2}$.
+
+**The table** gives the median of $q$ over the paired events with $12 \le \rho_\text{AE} < 200$ (the range used for
+$r$ everywhere), and how many events that is:
+
+| Events, and the $\rho_\text{AE}$ used | median $q = \hat\rho/\rho_\text{AE}$ | events |
 |---|---|---|
-| loudest arch of the event | 1.01 | 854 |
-| all harmonics, $\sqrt{\sum_k \rho_k^2}$ | 0.90 | 998 |
-| events of one arch | 0.96 | 440 |
-| events of several harmonics | 0.85 | 558 |
+| all, loudest arch only | 1.01 | 854 |
+| all, harmonics in quadrature | 0.90 | 998 |
+| one arch ($N_h = 1$) | 0.96 | 440 |
+| several harmonics ($N_h \ge 2$), in quadrature | 0.85 | 558 |
 
 The sum in quadrature assumes orthogonal harmonics, true where they are in separate frequency bands. With it, the
 ratio drops below 1, as Omicron's bound requires; with one arch, ArchEnemy misses the harmonics' energy. Because
