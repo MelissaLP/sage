@@ -7,7 +7,8 @@ matching window, f_i the generator's frequency (below) and f_hat_i the trigger's
   (a) rho_hat against rho, log-log: the identity, rho +- sqrt(rho) (the spread of a matched filter's SNR, whose
       noise has unit variance per quadrature), the class's r rho (Omicron_calibration.md, step 3) and the threshold;
   (b) f_hat against f, with +-20 % bands;
-  (c) the (rho, f) plane: found glitches, and those missed although rho r is above the threshold (orange);
+  (c) the (rho, f) plane: found glitches, and those missed although rho r is above the threshold (orange), with
+      the line rho = threshold / r;
       as in the paper, glitches with rho r below the threshold are left out, since no search can be asked to find
       them (the paper leaves out rho < threshold: for a sine-Gaussian r ~ 1);
   (d) the fractional SNR error rho_hat / rho - 1 against rho, with r - 1;
@@ -115,11 +116,13 @@ def frequency_panels(axes, rows: pd.DataFrame, frequency, r: float, threshold: f
     recoverable = (r * rows["optimal_snr"] >= threshold).to_numpy()
     missed = recoverable & ~found
     axes[1].scatter(rows["optimal_snr"][found & recoverable], frequency[found & recoverable], s=6, color=BLUE, lw=0,
-                    alpha=0.6, label=f"found ({int((found & recoverable).sum())})")
+                    alpha=0.6, label=f"{int((found & recoverable).sum())} found")
     axes[1].scatter(rows["optimal_snr"][missed], frequency[missed], s=14, color=ORANGE, lw=0,
-                    label=f"missed, $r\\rho$ above threshold ({int(missed.sum())})")
+                    label=f"{int(missed.sum())} missed although $r\\rho \\geq$ {threshold:g}")
+    # glitches left of this line are left out: their r rho is below the threshold
+    axes[1].axvline(threshold / r, color=ORANGE, lw=1, label=f"$\\rho$ = threshold / r = {threshold / r:.1f}")
     axes[1].set(xscale="log", yscale="log")
-    axes[1].legend(fontsize=7, frameon=True, framealpha=0.9, edgecolor="none", loc="upper right")
+    axes[1].legend(fontsize=7, frameon=False, loc="lower right", bbox_to_anchor=(1, 1.0), borderaxespad=0.2)
     style(axes[1], "injected optimal SNR $\\rho$", "injected frequency f (Hz)", "(c) found and missed")
 
     error = f_hat / f - 1
