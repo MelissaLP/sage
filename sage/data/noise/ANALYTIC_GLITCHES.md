@@ -94,17 +94,11 @@ to 0 each time the surface turns around, twice per oscillation, so a new arch st
 $T = 1/(2 f_m)$. As long as the motion lasts, the arches follow each other: same height $f_f$, same width $T$, one
 after another. A train of $M$ arches is the same equation run over $M T$, with continuous phase.
 
-In a Q-scan:
+In a Q-scan (top row: the equation, $f_k(t)$ of each arch; bottom row: the Q-transform of what
+`scattered_light_arch` makes with the same parameters, unwhitened, with a harmonic amplitude ratio of 0.6 so that
+every harmonic shows; `docs/make_arch_sets_figure.py`):
 
-```
-Harmonics (3):                    Train (3):
-freq                              freq
-3f_f |    _-‾‾-_                   f_f |  _-‾-_  _-‾-_  _-‾-_
-2f_f |   _-‾‾‾‾-_                      | /     \/     \/     \
- f_f |  _-‾‾‾‾‾‾-_                     |/                     \
-     +------------- time               +---------------------- time
-       one T, nested                     T      T      T
-```
+![Harmonics stack arches in frequency at the same time; a train repeats them in time, one every T](../../../docs/_static/analytic_glitches/arch_sets.png)
 
 | | Harmonics | Train |
 |---|---|---|
