@@ -253,3 +253,48 @@ The model of these ratios, the corrections and how SAGE applies them: `sage/data
    would change the data between models.
 5. Measure $r$ with sgnax on the v2.4 frames and compare it with Omicron's, class by class ("sgnax, Omicron's
    successor").
+
+## Appendix: Omicron, sgnax and SAGE's Q-transform
+
+The three compute the same tiles and serve two purposes: Omicron and sgnax detect glitches and measure their SNR;
+SAGE's Q-transform makes the inputs of machine-learning models.
+
+**What they share.** A tile $(\tau, \phi, Q)$ has a bisquare window in frequency of bandwidth $\Delta f = \phi\sqrt{11}/Q$,
+and its coefficient $X$ is the inverse FFT of the whitened data's spectrum times that window; in noise,
+$X = n_1 + i n_2$. Tiles are spaced so that neighbours lose at most a fraction $\mu$ of energy ($\mu = 0.2$): a metric
+step of $2\sqrt{\mu/3}$ in $\ln Q$, $\ln f$ and time. The code: Omicron's C++, sgnax's `metric.py` and
+`transforms/qtransform.py`, and `sage/dsp/qtransform.py`, which reproduces gwpy's `q_transform`. Up to its
+normalisation, a tile is the same number in all three.
+
+**Where they differ: the normalisation.**
+
+- **Omicron and sgnax** scale $X$ so that noise gives $\langle|X|^2\rangle = 2$ exactly. Then $\hat\rho = \sqrt{|X|^2 - 2}$ is an
+  SNR ("Why noise gives 2").
+- **SAGE (gwpy)** divides each tile's $|X|^2$ by the median $|X|^2$ of its frequency row, $E = |X|^2/\text{median}$. In
+  noise $|X|^2$ is exponential with mean 2, whose median is $2\ln 2 = 1.39$, so $E$ has median 1 and mean
+  $1/\ln 2 = 1.44$. $E$ is not an SNR. Where the row's median is set by noise,
+  $$\hat\rho^2 \approx 2\ln 2 \cdot E - 2 ;$$
+  a long or loud glitch raises its row's median and breaks this (e.g. ScatteredLight).
+
+**The rest:**
+
+| | Omicron | sgnax | SAGE |
+|---|---|---|---|
+| Purpose | triggers, offline | triggers, streaming (successor) | images and tiles for ML |
+| Code | C++, per segment | Python/torch on SGN | torch, batched; equals gwpy to ~1e-6 |
+| Whitening | its own PSD per segment | PSD estimated as it streams (warm-up) | FIR with a known ASD, ends cropped |
+| Value per tile | $\hat\rho = \sqrt{\|X\|^2 - 2}$ | the same, with a local-variance correction | $E = \|X\|^2/$row median |
+| $Q$, frequency (our runs) | production ini | 3.32–150, 10–8192 Hz | 4–64, 10–1000 Hz (v2) |
+| Selection | $\hat\rho \ge 5$ | $\hat\rho \ge 5$ (default 5.5) | none: every tile |
+| Output | loudest tile per cluster | loudest tile per 0.1 s cluster | the Q-plane with the loudest tile, spline-interpolated to 256×256 |
+| Phase | reported | reported | lost in the image; kept in the complex tiles at $Q$ = 5.7 and 45.3 (`tiles_q`), which can be inverted |
+
+**What it means here.**
+
+1. **$r$ carries over between Omicron and sgnax:** same estimator, so a difference points to whitening or tiling.
+2. **SAGE's images are not on the SNR scale:** a glitch's brightest pixel is a median-normalised energy, and the
+   spline can overshoot or smooth the peak tile. The calibration's $r$ applies to the SNR SAGE injects, not to pixel
+   values.
+3. **The $Q$ ranges differ:** sgnax starts at $Q = \sqrt{11} = 3.32$, the smallest $Q$ for which the bisquare window fits
+   ($Q' = Q/\sqrt{11} = 1$); SAGE starts at 4, so very short glitches (blips, WhiteNoiseBurst) match its tiles a
+   little less well.
