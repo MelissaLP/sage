@@ -1,7 +1,7 @@
 # Calibrating SAGE's SNR against Omicron's
 
-Status, 10 December 2026: measured with 300 glitches per class; the theory and the fits come first, then the
-Results. To run it, see [README.md](README.md).
+Status, 11 December 2026: Omicron measured with 300 glitches per class; the theory and the fits come first, then the
+Results. The sgnax run on the v2.4 frames is pending. To run it, see [README.md](README.md).
 
 ## The question
 
@@ -171,6 +171,38 @@ The correction is $\rho = \hat\rho/r$: Gravity Spy's SNRs should be multiplied b
 An arch listed at SNR 12 should be simulated at 19; SAGE now uses 12. So SAGE's glitches are probably too faint, mostly ScatteredLight and
 WhiteNoiseBurst. These are also trencadis's worst classes, so it may do better on real ones (untested).
 
+## sgnax, Omicron's successor
+
+Omicron is not expected to run past IR1, so we calibrate its successor too. sgnax (git.ligo.org/detchar/sgn-dq/sgnax),
+a rewrite of SNAX on SGN, makes Q-transform triggers with `sgnax-qtransform`. This is what its code does, in the
+notation above (file names relative to `src/sgnax/`):
+
+- **The same tiles.** The window is bisquare with bandwidth $\Delta f = \phi\sqrt{11}/Q$ (`transforms/qtransform.py`).
+  Tiles are spaced by the Q-pipeline's metric: a step $2\sqrt{\mu/3}$ for a maximum mismatch $\mu$ (`metric.py`).
+- **The same estimator.** The coefficients are normalised so that whitened Gaussian noise gives
+  $\langle|X^\text{wh}|^2\rangle = 2$, and the SNR is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, set to 0 below 2: Omicron's
+  Eq. 2. One difference: each tile's $|X^\text{wh}|^2$ is divided by the noise variance measured in its own stretch of
+  the chunk (`local_variance`). In stationary Gaussian noise this is 1 on average, so it changes $\hat\rho$ only by
+  noise.
+- **The same reported tile.** Tiles closer in time than `cluster-dt` (0.1 s) form a cluster, which reports its
+  loudest tile (`transforms/trigger_clusterer.py`). Omicron also reports the loudest tile.
+- **Its own whitening.** sgnax estimates the PSD from the data as it streams, so its first tens of seconds are whitened
+  with a PSD that is still converging. Omicron estimates its own PSD per segment.
+
+So everything in "What we expect" holds for sgnax too, with the same tiles: $\hat\rho = r\rho$ for a loud glitch, with
+the same bound $r \le 1$ and the same $r$ as Omicron, as long as both reach the same best tile. A difference between the two
+would come from the tile grid (the $Q$ and frequency ranges), from whitening, or from clustering. It would not come from the
+estimator.
+
+**The run.** Both pipelines run on the same eucaif v2.4 frames: v2's classes plus SineGaussian
+(`sage_v2_calibration.yaml`), measured O3 noise cut at 10 Hz, and threshold 5 for both. For sgnax that is below its
+default of 5.5, so the two are compared at the same threshold. sgnax uses 10–8192 Hz, $Q$ 3.3166–150, mismatch 0.2 and
+cluster-dt 0.1 s (`run_sgnax.sh`). The matching and the fits are the ones above (`match_triggers.py` reads both
+formats). `recovery.py` draws, per class, the sgnax paper's Figs. 4–5: recovered versus injected SNR, frequency,
+found and missed, and the errors in SNR, frequency and time.
+
+**Results:** pending, after the run at Livingston (README, "The calibration of eucaif v2.4").
+
 ## Limitations
 
 1. **A quarter of the injections are missed in every class** (found 0.71–0.77), even though only 24% have an optimal
@@ -192,3 +224,5 @@ The model of these ratios, the corrections and how SAGE applies them: `sage/data
 3. Compare duration, bandwidth, $Q$ and frequencies too, for gengli 2.
 4. Apply it to SAGE's populations, drawing $r$ from each class's measured values. Not during trencadis's phase 1: it
    would change the data between models.
+5. Measure $r$ with sgnax on the v2.4 frames and compare it with Omicron's, class by class ("sgnax, Omicron's
+   successor").
