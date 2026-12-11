@@ -42,8 +42,8 @@ Documentation:
     Omicron's, the SNR of its loudest tile, and that is only a share r <= 1 of the optimal SNR, set by the glitch's
     shape (``eucaif/omicron_calibration/OMICRON_SNR.md``). With ``omicron_ratio`` in a class, its ``snr_range``
     and ``snr_index`` describe Omicron's SNR, and each glitch is injected at the optimal SNR snr_omicron / r.
-    ``params`` then carries both: ``snr`` (optimal, the one injected) and ``snr_omicron``. r is a number, or a table against one of the
-    class's parameters, interpolated linearly in log(parameter) (in the parameter itself with ``log: false``) and
+    ``params`` then carries both: ``snr`` (optimal, the one injected) and ``snr_omicron``. r is a number, or a
+    table against one of the class's parameters, interpolated linearly in log(parameter) (in the parameter itself with ``log: false``) and
     held constant beyond its ends::
 
         omicron_ratio: 0.95
