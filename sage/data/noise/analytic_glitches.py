@@ -133,8 +133,9 @@ Documentation:
     Sets of arches (opt-in; the default is one arch). Real scattered light comes in sets: light
     scattered k times picks up k times the phase, so harmonics stack at k f_f with the same T and
     centre (``n_harmonics``, amplitude ratio ``harmonic_ratio``), and each half period of the surface's
-    motion makes another arch, so the phase runs on, continuous, into a train one T apart (``n_train``). In ArchEnemy's O3b results 73-79 % of events are one arch and
-    66-76 % of trains one arch; ANALYTIC_GLITCHES.md (next to this file) has the statistics and the physics.
+    motion makes another arch, so the phase runs on, continuous, into a train one T apart (``n_train``).
+    In ArchEnemy's O3b results about 60 % of glitches are one arch (73-79 % of events have no harmonic,
+    66-76 % of trains one arch); ANALYTIC_GLITCHES.md (next to this file) has the statistics and the physics.
 
     Differences from ArchEnemy's code: batched, any sample rate, one random phase per arch,
     and the arch placed at ``t0`` inside an array of ``duration`` seconds (ArchEnemy's padding
