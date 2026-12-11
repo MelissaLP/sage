@@ -49,6 +49,14 @@ $r < 1$ (`eucaif/omicron_calibration/OMICRON_SNR.md`). For the 3874 glitches Ant
 (both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
 measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/Omicron_calibration.md`).
 
+**A different setup: Udall and Davis [5].** They also fit a parametric glitch model to whitened data with a Gaussian
+likelihood in frequency, $\ln L = -\frac12\sum_k \left[|h_k(\theta) - d_k|^2/\sigma_k^2 + \ln(2\pi\sigma_k^2)\right]$ ($k$ a
+frequency bin, $\sigma_k$ the noise's ASD there), but for scattered light (section 4.2), not short glitches. They sample the full
+posterior (Bilby with dynesty, 20 minutes to 13 hours per glitch), with priors centred on values read by eye from a
+spectrogram, on two events (one O2, one under GW191109 in O3, both L1) and four injections. Antiglitch fits thousands
+of Gravity Spy glitches quickly. Udall and Davis report no SNR and compare with neither Omicron nor Gravity Spy, so
+they give no check of $r$.
+
 ## 4. Scattered-light arches (ArchEnemy)
 
 ### 4.1 The physics of one arch
@@ -119,6 +127,17 @@ runs past the window's ends, as in a short Q-scan of a long train (real $T$ is 2
 4–9 s). Where arches join, their frequency falls to 0, below the detector's band, so a 4 s window centred on one arch
 shows only the low ends of its neighbours.
 
+**Udall and Davis's model [5]** is our harmonics, more general. In their notation ($f_\text{harm}$ for our $f_f$,
+$f_\text{mod}$ for our $f_m$, so $T = 1/(2f_\text{mod})$), arch $k = 0, \dots, N$ is
+$A_k \sin[(f_{\text{harm},k}/f_{\text{mod},k}) \sin(2\pi f_{\text{mod},k}(t - t_{c,k})) + \phi_k]$ with
+$f_{\text{harm},k} = f_{\text{harm},0} + k f_\text{diff} + \delta f_{\text{harm},k}$, and $f_\text{mod}$ and $t_c$
+shared by all arches (they set $\delta f_\text{mod} = \delta t_c = 0$), tapered by a Tukey window with
+$\alpha = 0.2$, as in SAGE. Ours is the case $f_\text{diff} = f_{\text{harm},0}$, $\delta f_\text{harm} = 0$, with
+amplitudes falling geometrically; theirs are free (log-uniform priors). A spacing $f_\text{diff}$ different from the
+lowest arch fits a lowest visible arch that is not the first harmonic, as ArchEnemy's 3/2 frequency ratio suggests
+(section 4.3). Their model has no trains: their "arches" are harmonics. In their O2 event all 8 modelled arches are
+inconsistent with zero, against 6 visible in the spectrogram.
+
 ### 4.3 How many: ArchEnemy's O3b events
 
 **The data.** ArchEnemy [3] searched O3b without injections; its results are `paper_results/subtracted_glitches/
@@ -161,7 +180,7 @@ Within the events of more than one arch, with the rows sorted by $f_f$:
 - **Trains.** Gaps between consecutive events peak near $T$: 16% (H1) and 25% (L1) are within $0.8$–$1.2 T$.
 
 These are ArchEnemy's detections, so they undercount: harmonics and arches below its SNR limit, or outside its
-template bank, are missing.
+template bank, are missing. Udall and Davis's O2 event has at least 8 harmonics [5], beyond the 4+ bin above.
 
 **From SNR ratio to strain ratio.** Whitened, a harmonic gains SNR where the detector is more sensitive. With L1's
 O3 noise and v2's arches, at equal strain amplitude $\rho(2f_f)/\rho(f_f)$ is 3.8 (median, 16–84%: 2.8–8.2) and
@@ -222,3 +241,5 @@ gengli's GAN blips are in `gengli_glitches.py`; DeepExtractor's reconstructions 
 4. J. Glanzer et al., "Data quality up to the third observing run of Advanced LIGO: Gravity Spy glitch
    classifications", Class. Quantum Grav. 40, 065004 (2023), doi:10.1088/1361-6382/acb633; tables on Zenodo,
    doi:10.5281/zenodo.5649212 (CC BY 4.0).
+5. R. Udall and D. Davis, "Bayesian modeling of scattered light in the LIGO interferometers", Appl. Phys. Lett. 122,
+   094103 (2023), doi:10.1063/5.0136896, arXiv:2211.15867.
