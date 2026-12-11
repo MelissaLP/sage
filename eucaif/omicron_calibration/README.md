@@ -83,6 +83,8 @@ bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda act
 Injection recovery as in the sgnax paper's Figs. 4-5 (SNR, frequency, found and missed, time residual), one figure
 per class: `python eucaif/omicron_calibration/recovery.py $R/results_sgnax/matched.csv --pipeline sgnax
 --out-dir $R/results_sgnax/recovery` (and `--pipeline Omicron` on `results_omicron`).
+The two overlaid on the same injections, one figure per class: `python eucaif/omicron_calibration/compare_pipelines.py
+$R/results_omicron/matched.csv $R/results_sgnax/matched.csv --out-dir $R/results_compare`.
 
 Then the corrections, measured with the cut: `fit_corrections.py tile_ratio.csv results_omicron/calibration.json
 --calibration-f-low 10 --f-low 10 --out-dir corrections_v24`, with `tile_ratio.py --config sage_v2_calibration.yaml
