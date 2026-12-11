@@ -73,15 +73,49 @@ $$h(t) = A \sin\left(\frac{f_f}{f_\text{rep}}\sin(2\pi f_\text{rep} t) + \phi\ri
 tapered with a Tukey window ($\alpha = 0.2$). In v2, $f_f$ is 18.5–38 Hz (Gravity Spy's O3a peak frequencies) and
 $T$ 1.8–3.5 s.
 
-### 4.2 Sets of arches
+### 4.2 Sets of arches: harmonics and trains
 
-Real scattered light is rarely one arch. The same equation gives two ways to get more:
+Real scattered light is rarely one arch. The same phase $\Phi(t) = (4\pi/\lambda) x(t)$, with
+$x(t) = x_0\sin(2\pi f_m t)$, gives two ways to get more: copies of the arch stacked in frequency (harmonics) or
+repeated in time (trains).
 
-- **Harmonics.** Light scattered $k$ times before it returns picks up $k$ times the phase, $k\Phi(t)$. That is an
-  arch with fringe frequency $k f_f$, the same $T$ and the same centre: arches stacked in frequency. Each extra
-  scattering costs a reflectivity factor, so the strain amplitude falls with $k$.
-- **Trains.** The surface keeps moving, so $\Phi(t)$ keeps running: every half period makes another arch. A train
-  of $M$ arches is the same equation over $M T$, with continuous phase, and arches one $T$ apart.
+**Harmonics: more bounces, arches stacked in frequency.** If the light bounces $k$ times between the test mass and
+the moving surface before it rejoins the beam, the extra path is $k$ times longer and the phase is $k\Phi(t)$. Its
+frequency is
+
+$$f_k(t) = \frac{1}{2\pi}\frac{d(k\Phi)}{dt} = k f_f \cos(2\pi f_m t) :$$
+
+the same time dependence, so the same centre and the same width $T$, but $k$ times taller. In a Q-scan, arches nest
+at the same time at heights $f_f, 2f_f, 3f_f, \dots$. Each extra bounce loses light (a reflectivity factor), so the
+strain amplitude falls with $k$.
+
+**Trains: the surface keeps moving, arches repeat in time.** With one bounce, $|f(t)| = f_f|\cos(2\pi f_m t)|$ drops
+to 0 each time the surface turns around, twice per oscillation, so a new arch starts every half period
+$T = 1/(2 f_m)$. As long as the motion lasts, the arches follow each other: same height $f_f$, same width $T$, one
+after another. A train of $M$ arches is the same equation run over $M T$, with continuous phase.
+
+In a Q-scan:
+
+```
+Harmonics (3):                    Train (3):
+freq                              freq
+3f_f |    _-‾‾-_                   f_f |  _-‾-_  _-‾-_  _-‾-_
+2f_f |   _-‾‾‾‾-_                      | /     \/     \/     \
+ f_f |  _-‾‾‾‾‾‾-_                     |/                     \
+     +------------- time               +---------------------- time
+       one T, nested                     T      T      T
+```
+
+| | Harmonics | Train |
+|---|---|---|
+| Cause | light scattered $k$ times | the surface keeps oscillating |
+| Arrangement | stacked in frequency, at the same time | one after another in time |
+| Height | $k f_f$ | $f_f$, the same for all |
+| Width | $T$, the same for all | $T$ each, $M T$ in all |
+| Amplitude | weaker for higher $k$ | the same for each arch |
+| In SAGE | `n_harmonics`, `harmonic_ratio` | `n_train` |
+
+Real glitches often have both: a train of arches, each with harmonics above it.
 
 SAGE (opt-in, default one arch): `n_harmonics` stacks arches at $k f_f$ for $k = 1, \dots, N$, each with its own
 random phase and strain amplitude `harmonic_ratio` times the previous one; `n_train` runs the phase over $M$ arches,
@@ -114,6 +148,11 @@ trains with $N_t = 1, 2, 3, \dots$ arches (1951 events at H1, 1015 at L1). Each 
 | Harmonics per event ($N_h$), L1 | 0.79 | 0.14 | 0.05 | 0.01 |
 | Arches per train ($N_t$), H1 | 0.76 | 0.16 | 0.05 | 0.03 |
 | Arches per train ($N_t$), L1 | 0.66 | 0.19 | 0.07 | 0.08 |
+
+Counting both together, about 60% of ArchEnemy's scattering glitches are a single arch (a train of one event with
+one row: 62% at H1 out of 1426 trains, 60% at L1 out of 603), and about 40% are sets of arches. The two counts are
+not independent: drawn independently, the shares above would give 0.76 x 0.71 = 54% single arches, so glitches with
+harmonics also tend to come in trains. (`ScatteredLightSet`, below, draws them independently.)
 
 Within the events of more than one arch, with the rows sorted by $f_f$:
 
