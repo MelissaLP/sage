@@ -7,10 +7,9 @@ matching window, f_i the generator's frequency (below) and f_hat_i the trigger's
   (a) rho_hat against rho, log-log: the identity, rho +- sqrt(rho) (the spread of a matched filter's SNR, whose
       noise has unit variance per quadrature), the class's r rho (Omicron_calibration.md, step 3) and the threshold;
   (b) f_hat against f, with +-20 % bands;
-  (c) the (rho, f) plane: found glitches, and those missed although rho r is above the threshold (orange), with
-      the line rho = threshold / r;
-      as in the paper, glitches with rho r below the threshold are left out, since no search can be asked to find
-      them (the paper leaves out rho < threshold: for a sine-Gaussian r ~ 1);
+  (c) the (rho, f) plane: found glitches, and those missed although rho is above the threshold (orange), with
+      the line rho = threshold; as in the paper, glitches with rho below the threshold are left out. Near the line,
+      a glitch with r rho below the threshold is often missed: that is the class's r, not a failure;
   (d) the fractional SNR error rho_hat / rho - 1 against rho, with r - 1;
   (e) the fractional frequency error f_hat / f - 1 against f, clipped at +-1 with the clipped ones counted;
   (f) the time residual t_hat - t, log counts.
@@ -93,7 +92,7 @@ def snr_panels(axes, rows: pd.DataFrame, r: float, threshold: float, pipeline: s
     style(axes[1], "injected optimal SNR $\\rho$", "$\\hat\\rho/\\rho - 1$", "(d) fractional SNR error")
 
 
-def frequency_panels(axes, rows: pd.DataFrame, frequency, r: float, threshold: float) -> None:
+def frequency_panels(axes, rows: pd.DataFrame, frequency, threshold: float) -> None:
     """(b) f_hat against f, (c) found and missed in (rho, f), (e) the fractional frequency error."""
     if frequency is None:
         for axis, title in zip(axes, ("(b) frequency", "(c) found and missed", "(e) fractional frequency error")):
@@ -113,14 +112,14 @@ def frequency_panels(axes, rows: pd.DataFrame, frequency, r: float, threshold: f
     axes[0].set(xscale="log", yscale="log")
     style(axes[0], "injected frequency f (Hz)", "trigger frequency $\\hat f$ (Hz)", "(b) frequency")
 
-    recoverable = (r * rows["optimal_snr"] >= threshold).to_numpy()
+    recoverable = (rows["optimal_snr"] >= threshold).to_numpy()
     missed = recoverable & ~found
     axes[1].scatter(rows["optimal_snr"][found & recoverable], frequency[found & recoverable], s=6, color=BLUE, lw=0,
                     alpha=0.6, label=f"{int((found & recoverable).sum())} found")
     axes[1].scatter(rows["optimal_snr"][missed], frequency[missed], s=14, color=ORANGE, lw=0,
-                    label=f"{int(missed.sum())} missed although $r\\rho \\geq$ {threshold:g}")
-    # glitches left of this line are left out: their r rho is below the threshold
-    axes[1].axvline(threshold / r, color=ORANGE, lw=1, label=f"$\\rho$ = threshold / r = {threshold / r:.1f}")
+                    label=f"{int(missed.sum())} missed although $\\rho \\geq$ {threshold:g}")
+    # glitches left of this line are left out, as in the sgnax paper: the same threshold as panel (a)
+    axes[1].axvline(threshold, color=ORANGE, lw=1, label=f"threshold {threshold:g}")
     axes[1].set(xscale="log", yscale="log")
     axes[1].legend(fontsize=7, frameon=False, loc="lower right", bbox_to_anchor=(1, 1.0), borderaxespad=0.2)
     style(axes[1], "injected optimal SNR $\\rho$", "injected frequency f (Hz)", "(c) found and missed")
@@ -155,7 +154,7 @@ def figure(path: Path, name: str, rows: pd.DataFrame, threshold: float, pipeline
     r = class_ratio(rows)
     fig, axes = plt.subplots(2, 3, figsize=(14, 8.4))
     snr_panels((axes[0, 0], axes[1, 0]), rows, r, threshold, pipeline)
-    frequency_panels((axes[0, 1], axes[0, 2], axes[1, 1]), rows, injected_frequency(rows), r, threshold)
+    frequency_panels((axes[0, 1], axes[0, 2], axes[1, 1]), rows, injected_frequency(rows), threshold)
     time_panel(axes[1, 2], rows)
     found = rows["omicron_snr"].notna()
     fig.suptitle(f"{pipeline}: {name}, {int(found.sum())} of {len(rows)} injections matched", x=0.01, ha="left",
