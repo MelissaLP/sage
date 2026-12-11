@@ -38,6 +38,33 @@ $$\hat\rho = r \rho, \qquad r = \max_{\tau, \phi, Q} \frac{|X_h(\tau,\phi,Q)|}{\
 - **With noise it is approximate:** noise changes each tile's $\hat\rho$, and Omicron keeps the loudest, so faint
   glitches come out louder ("The fits, step by step", step 4).
 
+**Why noise gives 2, and what Eq. 2 does with it.** The 2 is the mean of $|X^\text{wh}|^2$, not an SNR. Write the
+coefficient as its two quadratures,
+
+$$X^\text{wh} = \int x^\text{wh}(t)  w(t-\tau)\cos(2\pi\phi t)  dt - i\int x^\text{wh}(t)  w(t-\tau)\sin(2\pi\phi t)  dt
+= n_1 + i n_2 .$$
+
+The cosine and sine windows are two templates. They are orthogonal, because over the window's many cycles their
+product averages to 0, and they have the same norm. Omicron normalises the window so that whitened Gaussian noise gives
+each projection unit variance (the paper's "PSD 2" is this in the frequency domain). So $n_1$ and $n_2$ are independent
+Gaussians of mean 0 and variance 1, and
+
+$$\langle|X^\text{wh}|^2\rangle = \langle n_1^2\rangle + \langle n_2^2\rangle = 2 ,$$
+
+a $\chi^2$ with 2 degrees of freedom, one per quadrature. With a glitch, $X^\text{wh} = X_h + n_1 + i n_2$ and the cross
+terms average to 0, so $\langle|X^\text{wh}|^2\rangle = |X_h|^2 + 2$. Subtracting 2 then gives an unbiased estimate of
+$|X_h|^2$. This is the matched filter's $\langle(s,h)^2\rangle = \rho^2 + 1$ for one real template, with two
+quadratures here.
+
+For noise alone, a $\chi^2$ with 2 degrees of freedom is an exponential of mean 2: $P(|X^\text{wh}|^2 > x) = e^{-x/2}$.
+Then:
+
+- **Most tiles give $\hat\rho = 0$:** $|X^\text{wh}|^2 < 2$ with probability $1 - e^{-1} = 0.63$.
+- **The −2 is exact only for loud glitches:** with the cut at 0, noise alone gives $\langle\hat\rho^2\rangle = 2e^{-1} = 0.74$, not 0.
+- **A noise trigger is rare in one tile but common per second:** $\hat\rho \ge 5$ needs $|X^\text{wh}|^2 \ge 27$, with
+  probability $e^{-13.5} = 1.4\times10^{-6}$. Omicron tests millions of tiles per second of data, hence the 0.33 noise
+  triggers per second of step 5.
+
 ## What we did
 
 | | |
