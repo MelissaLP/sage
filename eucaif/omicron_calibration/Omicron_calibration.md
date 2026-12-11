@@ -260,6 +260,8 @@ The model of these ratios, the corrections and how SAGE applies them: `sage/data
    would change the data between models.
 5. Measure $r$ with sgnax on the v2.4 frames and compare it with Omicron's, class by class ("sgnax, Omicron's
    successor").
+6. After the Gaussian v2.4 results: inject SAGE glitches into clean O3 L1 strain, to test Omicron's and sgnax's PSD
+   estimates and the real background ($r$ itself should not change).
 
 ## Appendix: Omicron, sgnax and SAGE's Q-transform
 
