@@ -1,5 +1,5 @@
 # SAGE's dense analytic glitches (eucaif/glitch_frames/sage_analytic_glitches_dense.yaml) with each class's
-# omicron_ratio (sage/data/noise/OMICRON_SNR.md, fit_corrections.py): snr_range is then Omicron's SNR, and each
+# omicron_ratio (OMICRON_SNR.md in this folder, fit_corrections.py): snr_range is then Omicron's SNR, and each
 # glitch is injected at the optimal SNR snr / r. The ratios are for glitches band-limited above 10 Hz before their
 # SNR is set (make_injections.py --f-low 10, glitch_f_low in the datasets). The rest is unchanged.
 

@@ -134,7 +134,7 @@ made them, and with $f_\text{low} = 10$ Hz, as SAGE's datasets do (`glitch_f_low
 - **Omicron:** L1's production settings.
 - **Matching:** each glitch is matched to the loudest trigger within half its class's duration, and at least 0.25 s.
 
-![Omicron SNR / optimal SNR per class](../../../docs/_static/omicron_snr/fits_300.png)
+![Omicron SNR / optimal SNR per class](../../docs/_static/omicron_snr/fits_300.png)
 
 *Grey: each glitch found. Blue: median per SNR bin, with its 16–84% range. Black: r, the mean of the medians
 above SNR 12. Orange: the least-squares power law. Below SNR 12 (shaded), noise pushes the ratio up, because near
@@ -148,7 +148,7 @@ the threshold Omicron only finds the glitches that noise made louder.*
   they bend away from the medians: GaussianBlip's gives 0.63 at SNR 200, where the median is 0.89. Use r instead.
 
 ### 5.2 The model against the measurement
-![measured r against predicted r](../../../docs/_static/omicron_snr/model_vs_measured.png)
+![measured r against predicted r](../../docs/_static/omicron_snr/model_vs_measured.png)
 
 With $\eta$ as defined in Section 4:
 
@@ -175,7 +175,7 @@ With $\eta$ as defined in Section 4:
 - **WhiteNoiseBurst's spread comes from $\tau$.** A longer burst spreads over more tiles, so r falls from about
   0.6 to 0.44. Each burst is a different noise realisation, which adds about ±0.1 of scatter.
 
-![r against tau](../../../docs/_static/omicron_snr/ratio_vs_parameter.png)
+![r against tau](../../docs/_static/omicron_snr/ratio_vs_parameter.png)
 
 ### 5.3 The corrections
 

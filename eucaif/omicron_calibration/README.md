@@ -16,7 +16,7 @@ The calibration and check runs, and `tile_ratio.py`, use **L1's O3 amplitude spe
 
 So below 10 Hz the noise is as low as at 10 Hz, much lower than a real detector's. A glitch's energy there counts in
 $\rho$ unless `--f-low 10` removes it first. That is the origin of GaussianBlip's low group
-(`sage/data/noise/OMICRON_SNR.md`, Section 5.2).
+(`OMICRON_SNR.md`, Section 5.2).
 
 **Not the same spectrum as SAGE's datasets:** `sage_analytic_glitches_dense.yaml` (and `sage_dense_omicron.yaml`) use
 the analytic `aLIGOZeroDetHighPower`, which SAGE zeroes below 10 Hz, together with `glitch_f_low: 10`. The run
@@ -47,13 +47,13 @@ Then, on any machine with SAGE (`corrections/` keeps the inputs and outputs of t
 ```
 # 4. r predicted by one ideal tile, with and without the 10 Hz cut (~1 h on a laptop for 60 per class)
 python eucaif/omicron_calibration/tile_ratio.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class 60 --out tile_ratio.csv
-# 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of sage/data/noise/OMICRON_SNR.md
+# 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of OMICRON_SNR.md
 python eucaif/omicron_calibration/fit_corrections.py tile_ratio.csv results/calibration.json --out-dir corrections
 # 6. the fits, step by step, one figure per class (Omicron_calibration.md); --simulate 0.8 instead draws a toy class
 python eucaif/omicron_calibration/fit_steps.py --matched results/matched.csv --out-dir results/fit_steps
 ```
 
-The check of the corrections: `sage/data/noise/OMICRON_SNR.md`, Section 7.
+The check of the corrections: `OMICRON_SNR.md`, Section 7.
 
 ## The calibration of eucaif v2.4 (Omicron and sgnax)
 

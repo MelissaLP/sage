@@ -251,7 +251,7 @@ found and missed, and the errors in SNR, frequency and time.
 
 ## Next
 
-The model of these ratios, the corrections and how SAGE applies them: `sage/data/noise/OMICRON_SNR.md`.
+The model of these ratios, the corrections and how SAGE applies them: `OMICRON_SNR.md`.
 
 1. Find the missing quarter (Limitations 1).
 2. Run the check of the corrections (`OMICRON_SNR.md`, Section 7).

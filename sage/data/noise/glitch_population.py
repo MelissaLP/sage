@@ -40,18 +40,18 @@ Documentation:
 
     Omicron's SNR (optional ``omicron_ratio``): Gravity Spy's SNRs, from which the SNR distributions come, are
     Omicron's, the SNR of its loudest tile, and that is only a share r <= 1 of the optimal SNR, set by the glitch's
-    shape (``OMICRON_SNR.md``). With ``omicron_ratio`` in a class, its ``snr_range`` and ``snr_index`` describe
-    Omicron's SNR, and each glitch is injected at the optimal SNR snr_omicron / r. ``params`` then carries both:
-    ``snr`` (optimal, the one injected) and ``snr_omicron``. r is a number, or a table against one of the
+    shape (``eucaif/omicron_calibration/OMICRON_SNR.md``). With ``omicron_ratio`` in a class, its ``snr_range``
+    and ``snr_index`` describe Omicron's SNR, and each glitch is injected at the optimal SNR snr_omicron / r.
+    ``params`` then carries both: ``snr`` (optimal, the one injected) and ``snr_omicron``. r is a number, or a table against one of the
     class's parameters, interpolated linearly in log(parameter) (in the parameter itself with ``log: false``) and
     held constant beyond its ends::
 
         omicron_ratio: 0.95
         omicron_ratio: {parameter: tau, points: [[1.0e-4, 0.62], [1.0e-3, 0.52], [1.0e-2, 0.45]]}
 
-    r depends on what the optimal SNR counts: the values in ``OMICRON_SNR.md`` are for glitches band-limited
-    above 10 Hz before their SNR is set (``f_low=10`` in ``apply``, ``glitch_f_low`` in the dataset configs).
-    Without the key nothing changes: ``snr`` is the optimal SNR drawn from ``snr_range``.
+    r depends on what the optimal SNR counts: the values in ``eucaif/omicron_calibration/OMICRON_SNR.md`` are for
+    glitches band-limited above 10 Hz before their SNR is set (``f_low=10`` in ``apply``, ``glitch_f_low`` in the
+    dataset configs). Without the key nothing changes: ``snr`` is the optimal SNR drawn from ``snr_range``.
 
     Dense mode (DeepExtractor's training data: 1-30 glitches of random types per 2 s sample): with
     ``glitches_per_segment: [low, high]`` at the top of the config, a segment of a detector gets

@@ -190,7 +190,7 @@ python eucaif/inspect_dataset.py example FILE 12 --fig ex12.png   # labels, glit
   glitches live.
 - **Below 10 Hz the ASD is zero** (`sage.data.noise.load_asd_txt`): no noise, and no SNR counted there. Without it,
   SAGE would hold the 10 Hz value down to 0 Hz, a detector far quieter than a real one, and a glitch's energy below
-  10 Hz would count in its optimal SNR (`sage/data/noise/OMICRON_SNR.md`).
+  10 Hz would count in its optimal SNR (`eucaif/omicron_calibration/OMICRON_SNR.md`).
 - **10 Hz everywhere:** whitening high-pass, glitch cut (`glitches.f_low`) and Q-transform range start at 10 Hz
   (15 Hz until v2.3). The BBH SNR still starts at 20 Hz (`signal_low_frequency_cutoff`).
 - **GaussianBlip** keeps McGAN's tau range in the population file, but SAGE caps it at 1 / (pi f_low) = 32 ms

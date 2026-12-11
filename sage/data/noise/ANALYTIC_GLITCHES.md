@@ -12,7 +12,7 @@ measurements behind them. The scattered-light arches (Section 4) get the most de
 - **The SNR is the optimal SNR,**
   $$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde h(f)|^2}{S(f)} df ,$$
   with $S(f)$ the one-sided PSD of the noise and $f_\text{low}$ the cut (10 Hz in eucaif v2.4). This is not the SNR
-  that Omicron or Gravity Spy report: see `OMICRON_SNR.md`.
+  that Omicron or Gravity Spy report: see `eucaif/omicron_calibration/OMICRON_SNR.md`.
 - **Phase.** The phase $\phi$ multiplies a sine, so $\phi = \pi/2$ makes a glitch symmetric about its centre $t_0$.
 - **Ranges.** A parameter given as `(low, high)` is drawn uniformly per glitch; a single number is fixed.
 
@@ -45,7 +45,7 @@ $\ln f$ is $1/\sqrt g$. SAGE's ranges per class are the 5th–95th percentiles o
 **Antiglitch's SNR is an optimal SNR.** Antiglitch measures each glitch's SNR by matched filtering the whitened data
 with its fitted model. If the model is the glitch, the matched filter's mean square is $\rho^2 + 2$ (two quadratures),
 so this estimates $\rho$, the quantity SAGE injects. Gravity Spy's SNR is Omicron's, $\hat\rho \approx r\rho$ with
-$r < 1$ (`OMICRON_SNR.md`). For the 3874 glitches Antiglitch fitted, the median of Gravity Spy's SNR over Antiglitch's
+$r < 1$ (`eucaif/omicron_calibration/OMICRON_SNR.md`). For the 3874 glitches Antiglitch fitted, the median of Gravity Spy's SNR over Antiglitch's
 (both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
 measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/Omicron_calibration.md`).
 
@@ -138,7 +138,7 @@ SAGE's arches too faint, not too bright.
 
 ### 4.5 What sets of arches do to Omicron's ratio
 
-The ideal-tile model of `OMICRON_SNR.md` (Section 3) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
+The ideal-tile model of `eucaif/omicron_calibration/OMICRON_SNR.md` (Section 3) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
 glitches each:
 
 *Pending: filled in when `tile_ratio.py` finishes.*

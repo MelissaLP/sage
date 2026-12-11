@@ -38,6 +38,6 @@ All analytic shapes (the McGAN, scattered-light and Antiglitch rows) are in `ana
 The physics, sources and parameter choices of the analytic shapes, including sets of scattered-light arches (harmonics
 and trains, measured on ArchEnemy's O3b events): [ANALYTIC_GLITCHES.md](ANALYTIC_GLITCHES.md).
 
-Omicron's SNR against the optimal SNR, and the optional per-class `omicron_ratio` correction: [OMICRON_SNR.md](OMICRON_SNR.md).
+Omicron's SNR against the optimal SNR, and the optional per-class `omicron_ratio` correction: [eucaif/omicron_calibration/OMICRON_SNR.md](../../../eucaif/omicron_calibration/OMICRON_SNR.md).
 
 Rates and populations: `GlitchPopulation` (`glitch_population.py`) reads GWForge-style configs; `eucaif/v2/sage_analytic_glitches.yaml` has O3a Gravity Spy rates computed with GWForge's method (`eucaif/v2/gravityspy_o3a_rates.py`).
