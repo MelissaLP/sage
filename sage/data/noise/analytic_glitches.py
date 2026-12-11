@@ -336,19 +336,19 @@ def _tukey(k: Tensor, n_arch: Tensor, alpha: Tensor, work) -> Tensor:
 
 
 def _arch_train(f_f: Tensor, period: Tensor, centre: Tensor, phi: Tensor, train: Tensor, sample_rate: float,
-                n_out: int, taper_alpha: float, device) -> Tensor:
+                n_out: int, taper_alpha: float, device, partial: bool = False) -> Tensor:
     """One train of ``train`` arches per row, centred at ``centre``, float64, shape (n, n_out).
 
     The phase (f_f / f_rep) sin(2 pi f_rep t) runs on, continuous, over train * T: each half period of
     the surface's motion is one arch. The Tukey taper covers only the train's ends, with the length it
-    has on one arch (alpha / train).
+    has on one arch (alpha / train). With ``partial``, the train may run past the array's ends (cut there).
     """
     work = torch.float64
     span = train.to(work) * period
     # each train on its own samples, as numpy.arange(-T/2, train T - T/2, 1/fs)
     n_arch = torch.ceil(span * sample_rate).long()
     start = torch.round((centre - span / 2) * sample_rate).long()
-    if (start < 0).any() or (start + n_arch > n_out).any():
+    if not partial and ((start < 0).any() or (start + n_arch > n_out).any()):
         raise ValueError(f"Arches (T up to {float(period.max()):.2f} s) don't fit in {n_out / sample_rate} s "
                          f"around t0; increase duration or narrow t0 (a train needs n_train * T)")
     k = torch.arange(n_out, device=device).unsqueeze(0) - start.to(device).unsqueeze(-1)
@@ -367,8 +367,8 @@ def _arch_train(f_f: Tensor, period: Tensor, centre: Tensor, phi: Tensor, train:
 def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
                          fringe_frequency=(20.0, 80.0), timeperiod=(1.8, 5.5), t0=None,
                          taper_alpha: float = 0.2, n_harmonics=1, harmonic_ratio=0.2, n_train=1,
-                         generator: torch.Generator = None, dtype=torch.float32, device=None,
-                         return_params: bool = False):
+                         partial_train: bool = False, generator: torch.Generator = None, dtype=torch.float32,
+                         device=None, return_params: bool = False):
     """``n`` scattered-light glitches, shape (n, duration * sample_rate): one arch each by default, or
     sets of arches (harmonics stacked in frequency, trains in time; see the module docstring).
 
@@ -400,34 +400,46 @@ def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
         Arches in a train, one every T, centred on t0: the arch's phase runs on, continuous, for
         n_train half periods of the surface's motion. Fixed, or probabilities as ``n_harmonics``.
         Default 1.
+    partial_train : bool
+        Let trains run past the array's ends: one arch of the train, drawn uniformly, is centred at t0 and
+        the rest is cut where the array ends, as in a short window on a long train (a real 4 s Q-scan).
+        Default False: the whole train must fit in ``duration``.
     generator : torch.Generator, optional
         For reproducible draws.
     return_params : bool
         Also return the drawn ``fringe_frequency``, ``timeperiod``, ``t0``, ``phi`` (the lowest
-        arch's), ``n_harmonics`` and ``n_train``.
+        arch's), ``n_harmonics``, ``harmonic_ratio``, ``n_train`` and ``train_centre`` (the centre of the
+        whole train: t0 unless ``partial_train``).
     """
     work = torch.float64
     harmonics, train = _count(n_harmonics, n, generator), _count(n_train, n, generator)
     if duration is None:
-        duration = _upper(timeperiod) * int(train.max())
+        duration = _upper(timeperiod) * (1 if partial_train else int(train.max()))
     t0 = duration / 2 if t0 is None else t0
     f_f, period, t0 = (_uniform(b, n, generator, work) for b in (fringe_frequency, timeperiod, t0))
     n_out = int(round(duration * sample_rate))
     h = torch.zeros(n, n_out, dtype=work, device=device)
     # drawn only for sets of harmonics, so that one arch per glitch keeps its random stream
     ratio = _uniform(harmonic_ratio, n, generator, work) if int(harmonics.max()) > 1 else torch.ones(n, dtype=work)
+    train_centre = t0
+    if partial_train and int(train.max()) > 1:          # drawn only for trains, as the harmonic ratio
+        # a window centred on one arch of the train (as Gravity Spy's, on Omicron's loudest tile): arch j of the
+        # train, drawn uniformly, sits at t0, and the train runs on past the array's ends where it is longer
+        j = torch.floor(torch.rand(n, generator=generator, dtype=work) * train.to(work))
+        train_centre = t0 + ((train.to(work) - 1) / 2 - j) * period
     phi_first = None
     for k in range(1, int(harmonics.max()) + 1):
         # scattered k times: k times the phase, so fringe k f_f with the same T and centre
         phi = _uniform((0.0, 2 * math.pi), n, generator, work)
         phi_first = phi if phi_first is None else phi_first
         weight = torch.where(k <= harmonics, ratio ** (k - 1), torch.zeros_like(ratio))
-        arch = _arch_train(k * f_f, period, t0, phi, train, sample_rate, n_out, taper_alpha, device)
+        arch = _arch_train(k * f_f, period, train_centre, phi, train, sample_rate, n_out, taper_alpha, device,
+                           partial=partial_train)
         h = h + weight.to(device).unsqueeze(-1) * arch
     h = h.to(dtype)
     if return_params:
         params = dict(fringe_frequency=f_f, timeperiod=period, t0=t0, phi=phi_first, n_harmonics=harmonics,
-                      harmonic_ratio=ratio, n_train=train)
+                      harmonic_ratio=ratio, n_train=train, train_centre=train_centre)
         return h, {key: v.to(device) for key, v in params.items()}
     return h
 

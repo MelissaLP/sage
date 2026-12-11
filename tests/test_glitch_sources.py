@@ -566,3 +566,25 @@ def test_scattered_light_counts_drawn_from_probabilities():
                                      return_params=True)
     shares = np.bincount(params["n_harmonics"].numpy(), minlength=4)[1:] / 2000
     assert np.allclose(shares, [0.6, 0.3, 0.1], atol=0.04)
+
+
+def test_scattered_light_partial_train_runs_past_the_window():
+    """partial_train: a train of 3 arches of T = 3 s in a 4 s array, one arch centred, the others cut at the ends."""
+    fs = 512
+    h, params = scattered_light_arch(200, fs, duration=4.0, fringe_frequency=30.0, timeperiod=3.0, n_train=3,
+                                     partial_train=True, generator=torch.Generator().manual_seed(0),
+                                     return_params=True)
+    offsets = ((params["train_centre"] - params["t0"]) / params["timeperiod"]).numpy()
+    assert set(np.round(offsets).astype(int)) == {-1, 0, 1}            # the centred arch is any of the three
+    edges = h[:, : fs // 4].abs().amax(dim=1) > 0.1                       # signal in the first 0.25 s
+    assert edges.any() and (~edges).any()                                 # cut trains and lone ends both occur
+    with pytest.raises(ValueError):
+        scattered_light_arch(1, fs, duration=4.0, timeperiod=3.0, n_train=3)
+
+
+def test_scattered_light_partial_train_keeps_the_single_arch():
+    """partial_train with n_train = 1 is the single arch."""
+    kw = dict(duration=4.0, fringe_frequency=(20.0, 40.0), timeperiod=(2.0, 3.0))
+    one = scattered_light_arch(5, 1024, generator=torch.Generator().manual_seed(4), **kw)
+    partial = scattered_light_arch(5, 1024, partial_train=True, generator=torch.Generator().manual_seed(4), **kw)
+    assert torch.allclose(one, partial)

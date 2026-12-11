@@ -114,6 +114,10 @@ Real glitches often have both: a train of arches, each with harmonics above it.
 SAGE (opt-in, default one arch): `n_harmonics` stacks arches at $k f_f$ for $k = 1, \dots, N$, each with its own
 random phase and strain amplitude `harmonic_ratio` times the previous one; `n_train` runs the phase over $M$ arches,
 tapered only at the train's ends. Both take a fixed number or probabilities $[P(1), P(2), \dots]$ drawn per glitch.
+With `partial_train`, a train may be longer than the window: one of its arches, drawn uniformly, is centred and the rest
+runs past the window's ends, as in a short Q-scan of a long train (real $T$ is 2–4.7 s, so a train of two is already
+4–9 s). Where arches join, their frequency falls to 0, below the detector's band, so a 4 s window centred on one arch
+shows only the low ends of its neighbours.
 
 ### 4.3 How many: ArchEnemy's O3b events
 
