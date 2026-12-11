@@ -588,3 +588,23 @@ def test_scattered_light_partial_train_keeps_the_single_arch():
     one = scattered_light_arch(5, 1024, generator=torch.Generator().manual_seed(4), **kw)
     partial = scattered_light_arch(5, 1024, partial_train=True, generator=torch.Generator().manual_seed(4), **kw)
     assert torch.allclose(one, partial)
+
+
+def test_scattered_light_lowest_harmonic_spacing():
+    """lowest_harmonic = 2: arches at f_f, 3/2 f_f, 2 f_f, i.e. scattered_light_arch's harmonics of f_f / 2."""
+    fs, kw = 1024, dict(duration=4.0, timeperiod=3.0, harmonic_ratio=1.0, taper_alpha=0.0)
+    h, params = scattered_light_arch(1, fs, fringe_frequency=60.0, n_harmonics=3, lowest_harmonic=2,
+                                     generator=torch.Generator().manual_seed(1), return_params=True, **kw)
+    assert int(params["lowest_harmonic"][0]) == 2
+    # at the arch's centre each harmonic's frequency is its fringe frequency: the spectrum of the middle 0.5 s peaks there
+    middle = h[0, int(1.75 * fs): int(2.25 * fs)].numpy() * np.hanning(fs // 2)
+    power = np.abs(np.fft.rfft(middle, n=8 * fs)) ** 2
+    freqs = np.fft.rfftfreq(8 * fs, 1 / fs)
+    for fringe in (60.0, 90.0, 120.0):
+        band = (freqs > fringe - 8) & (freqs < fringe + 2)
+        assert power[band].max() > 0.1 * power.max()
+    assert power[(freqs > 70) & (freqs < 80)].max() < 0.1 * power.max()
+    default = scattered_light_arch(3, fs, n_harmonics=2, generator=torch.Generator().manual_seed(2), **kw)
+    explicit = scattered_light_arch(3, fs, n_harmonics=2, lowest_harmonic=1, generator=torch.Generator().manual_seed(2),
+                                    **kw)
+    assert torch.equal(default, explicit)

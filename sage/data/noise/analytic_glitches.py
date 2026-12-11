@@ -366,7 +366,7 @@ def _arch_train(f_f: Tensor, period: Tensor, centre: Tensor, phi: Tensor, train:
 
 def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
                          fringe_frequency=(20.0, 80.0), timeperiod=(1.8, 5.5), t0=None,
-                         taper_alpha: float = 0.2, n_harmonics=1, harmonic_ratio=0.2, n_train=1,
+                         taper_alpha: float = 0.2, n_harmonics=1, harmonic_ratio=0.2, lowest_harmonic=1, n_train=1,
                          partial_train: bool = False, generator: torch.Generator = None, dtype=torch.float32,
                          device=None, return_params: bool = False):
     """``n`` scattered-light glitches, shape (n, duration * sample_rate): one arch each by default, or
@@ -390,6 +390,12 @@ def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
     n_harmonics : int or list of float
         Arches stacked at k f_f, k = 1 .. n_harmonics, with the same T and centre: a fixed number, or
         probabilities [P(1), P(2), ...] to draw it per glitch. Default 1 (one arch).
+    lowest_harmonic : int or list of float
+        Which harmonic of the scattering the lowest visible arch is, m: the arches then sit at
+        (m + k - 1) f_f / m, k = 1 .. n_harmonics, so f_f stays the lowest arch's fringe frequency and the
+        spacing is f_f / m (Udall and Davis 2023, f_diff = f_harm,0 / m). m > 1 is a fundamental below the
+        band, e.g. m = 2 gives arches at f_f, 3/2 f_f, 2 f_f, ArchEnemy's median ratio. Fixed, or
+        probabilities as ``n_harmonics``. Default 1 (arches at k f_f).
     harmonic_ratio : (low, high) or float
         Strain amplitude of harmonic k over harmonic k - 1, drawn per glitch (each harmonic has its own
         random phase). Whitened, a harmonic gains SNR where the detector is more sensitive: with L1's O3
@@ -408,11 +414,12 @@ def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
         For reproducible draws.
     return_params : bool
         Also return the drawn ``fringe_frequency``, ``timeperiod``, ``t0``, ``phi`` (the lowest
-        arch's), ``n_harmonics``, ``harmonic_ratio``, ``n_train`` and ``train_centre`` (the centre of the
-        whole train: t0 unless ``partial_train``).
+        arch's), ``n_harmonics``, ``harmonic_ratio``, ``lowest_harmonic``, ``n_train`` and ``train_centre``
+        (the centre of the whole train: t0 unless ``partial_train``).
     """
     work = torch.float64
     harmonics, train = _count(n_harmonics, n, generator), _count(n_train, n, generator)
+    lowest = _count(lowest_harmonic, n, generator).to(work)
     if duration is None:
         duration = _upper(timeperiod) * (1 if partial_train else int(train.max()))
     t0 = duration / 2 if t0 is None else t0
@@ -433,13 +440,16 @@ def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
         phi = _uniform((0.0, 2 * math.pi), n, generator, work)
         phi_first = phi if phi_first is None else phi_first
         weight = torch.where(k <= harmonics, ratio ** (k - 1), torch.zeros_like(ratio))
-        arch = _arch_train(k * f_f, period, train_centre, phi, train, sample_rate, n_out, taper_alpha, device,
+        # bounce number lowest + k - 1 of a fundamental f_f / lowest (k f_f when lowest = 1)
+        fringe = (lowest + k - 1) / lowest * f_f
+        arch = _arch_train(fringe, period, train_centre, phi, train, sample_rate, n_out, taper_alpha, device,
                            partial=partial_train)
         h = h + weight.to(device).unsqueeze(-1) * arch
     h = h.to(dtype)
     if return_params:
         params = dict(fringe_frequency=f_f, timeperiod=period, t0=t0, phi=phi_first, n_harmonics=harmonics,
-                      harmonic_ratio=ratio, n_train=train, train_centre=train_centre)
+                      harmonic_ratio=ratio, lowest_harmonic=lowest.long(), n_train=train,
+                      train_centre=train_centre)
         return h, {key: v.to(device) for key, v in params.items()}
     return h
 

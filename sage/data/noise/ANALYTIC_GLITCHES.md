@@ -149,6 +149,11 @@ lowest arch fits a lowest visible arch that is not the first harmonic, as ArchEn
 (section 4.3). Their model has no trains: their "arches" are harmonics. In their O2 event all 8 modelled arches are
 inconsistent with zero, against 6 visible in the spectrogram.
 
+SAGE takes the physical part of it: `lowest_harmonic` $= m$ (opt-in, default 1) puts the arches at $(m + k - 1) f_f / m$,
+the harmonics of a fundamental $f_f/m$ below the band, so $f_\text{diff} = f_f/m$ ($m = 2$: $f_f$, $3/2 f_f$, $2 f_f$).
+Note: their free $f_\text{diff}$, offsets $\delta f_{\text{harm},k}$ and amplitudes absorb imperfect real arches, not
+physics; adopt them later to simulate messy real data.
+
 ### 4.3 How many: ArchEnemy's O3b events
 
 **The data.** ArchEnemy [3] searched O3b without injections; its results are `paper_results/subtracted_glitches/
