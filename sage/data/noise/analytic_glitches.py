@@ -129,6 +129,12 @@ Documentation:
     Arches last seconds: use a strain window longer than the longest T (plus what the whitening
     discards at the edges), or the arch is cut.
 
+    Sets of arches (opt-in; the default is one arch). Real scattered light comes in sets: light
+    scattered k times picks up k times the phase, so harmonics stack at k f_f with the same T and
+    centre (``n_harmonics``, amplitude ratio ``harmonic_ratio``), and each half period of the surface's
+    motion makes another arch, so the phase runs on, continuous, into a train one T apart (``n_train``). In ArchEnemy's O3b results 73-79 % of events are one arch and
+    66-76 % of trains one arch; ANALYTIC_GLITCHES.md (next to this file) has the statistics and the physics.
+
     Differences from ArchEnemy's code: batched, any sample rate, one random phase per arch,
     and the arch placed at ``t0`` inside an array of ``duration`` seconds (ArchEnemy's padding
     step does not run as written). Unit amplitude, not peak-normalised: the SNR sets it.
@@ -307,67 +313,119 @@ def _upper(bounds) -> float:
     return float(bounds) if isinstance(bounds, (int, float)) else float(bounds[1])
 
 
-def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
-                         fringe_frequency=(20.0, 80.0), timeperiod=(1.8, 5.5), t0=None,
-                         taper_alpha: float = 0.2, generator: torch.Generator = None,
-                         dtype=torch.float32, device=None, return_params: bool = False):
-    """``n`` scattered-light arches, shape (n, duration * sample_rate).
+def _count(spec, n: int, generator) -> Tensor:
+    """n counts >= 1: a fixed integer, or drawn from probabilities [P(1), P(2), ...] (normalised here)."""
+    if isinstance(spec, (int, np.integer)):
+        if spec < 1:
+            raise ValueError(f"A count must be at least 1, got {spec}")
+        return torch.full((n,), int(spec), dtype=torch.long)
+    weights = torch.as_tensor([float(w) for w in spec], dtype=torch.float64)
+    return torch.multinomial(weights / weights.sum(), n, replacement=True, generator=generator) + 1
 
-    Parameters
-    ----------
-    n : int
-        Number of arches.
-    sample_rate : float
-        In Hz.
-    duration : float, optional
-        Length of the output, in seconds. Default: the longest ``timeperiod``.
-    fringe_frequency, timeperiod : (low, high) or float
-        Peak frequency f_f (Hz) and duration T (s) of each arch, drawn uniformly per arch
-        (a single number is fixed).
-    t0 : (low, high) or float, optional
-        Centre of each arch, in seconds from the start. Default: ``duration / 2``.
-    taper_alpha : float
-        Tukey taper over each arch (ArchEnemy: 0.2). 0 for none.
-    generator : torch.Generator, optional
-        For reproducible draws.
-    return_params : bool
-        Also return the drawn ``fringe_frequency``, ``timeperiod``, ``t0`` and ``phi``.
+
+def _tukey(k: Tensor, n_arch: Tensor, alpha: Tensor, work) -> Tensor:
+    """scipy.signal.windows.tukey(n_arch, alpha) on each row's samples k = 0 .. n_arch - 1 (alpha per row)."""
+    x = k.to(work) / (n_arch - 1).to(work)
+    a = alpha.clamp(max=1.0)
+    rise = 0.5 * (1 + torch.cos(math.pi * (-1 + 2.0 * x / a)))
+    fall = 0.5 * (1 + torch.cos(math.pi * (-2.0 / a + 1 + 2.0 * x / a)))
+    width = torch.floor(a * (n_arch - 1) / 2.0)
+    return torch.where(k <= width, rise, torch.where(k >= n_arch - 1 - width, fall, torch.ones_like(x)))
+
+
+def _arch_train(f_f: Tensor, period: Tensor, centre: Tensor, phi: Tensor, train: Tensor, sample_rate: float,
+                n_out: int, taper_alpha: float, device) -> Tensor:
+    """One train of ``train`` arches per row, centred at ``centre``, float64, shape (n, n_out).
+
+    The phase (f_f / f_rep) sin(2 pi f_rep t) runs on, continuous, over train * T: each half period of
+    the surface's motion is one arch. The Tukey taper covers only the train's ends, with the length it
+    has on one arch (alpha / train).
     """
     work = torch.float64
-    duration = _upper(timeperiod) if duration is None else duration
-    t0 = duration / 2 if t0 is None else t0
-    f_f, period, t0 = (_uniform(b, n, generator, work) for b in (fringe_frequency, timeperiod, t0))
-    phi = _uniform((0.0, 2 * math.pi), n, generator, work)
-
-    # each arch on its own samples, as numpy.arange(-T/2, T/2, 1/fs)
-    n_arch = torch.ceil(period * sample_rate).long()
-    start = torch.round((t0 - period / 2) * sample_rate).long()
-    n_out = int(round(duration * sample_rate))
+    span = train.to(work) * period
+    # each train on its own samples, as numpy.arange(-T/2, train T - T/2, 1/fs)
+    n_arch = torch.ceil(span * sample_rate).long()
+    start = torch.round((centre - span / 2) * sample_rate).long()
     if (start < 0).any() or (start + n_arch > n_out).any():
-        raise ValueError(f"Arches (T up to {float(period.max()):.2f} s) don't fit in {duration} s "
-                         f"around t0; increase duration or narrow t0")
-
+        raise ValueError(f"Arches (T up to {float(period.max()):.2f} s) don't fit in {n_out / sample_rate} s "
+                         f"around t0; increase duration or narrow t0 (a train needs n_train * T)")
     k = torch.arange(n_out, device=device).unsqueeze(0) - start.to(device).unsqueeze(-1)
-    inside = (k >= 0) & (k < n_arch.to(device).unsqueeze(-1))
+    n_arch_ = n_arch.to(device).unsqueeze(-1)
+    inside = (k >= 0) & (k < n_arch_)
     period_, f_f_, phi_ = (p.to(device).unsqueeze(-1) for p in (period, f_f, phi))
     t = -period_ / 2 + k.to(work) / sample_rate
     f_rep = 1.0 / (2.0 * period_)
     h = torch.sin(f_f_ / f_rep * torch.sin(2 * math.pi * f_rep * t) + phi_)
-
     if taper_alpha > 0:
-        # scipy.signal.windows.tukey(n_arch, taper_alpha) on each arch's samples
-        x = k.to(work) / (n_arch.to(device).unsqueeze(-1) - 1).to(work)
-        a = min(taper_alpha, 1.0)
-        rise = 0.5 * (1 + torch.cos(math.pi * (-1 + 2.0 * x / a)))
-        fall = 0.5 * (1 + torch.cos(math.pi * (-2.0 / a + 1 + 2.0 * x / a)))
-        width = torch.floor(a * (n_arch.to(device).unsqueeze(-1) - 1) / 2.0)
-        w = torch.where(k <= width, rise, torch.where(k >= n_arch.to(device).unsqueeze(-1) - 1 - width,
-                                                      fall, torch.ones_like(x)))
-        h = h * w
+        alpha = (taper_alpha / train.to(work)).to(device).unsqueeze(-1)
+        h = h * _tukey(k, n_arch_, alpha, work)
+    return torch.where(inside, h, torch.zeros_like(h))
 
-    h = torch.where(inside, h, torch.zeros_like(h)).to(dtype)
+
+def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
+                         fringe_frequency=(20.0, 80.0), timeperiod=(1.8, 5.5), t0=None,
+                         taper_alpha: float = 0.2, n_harmonics=1, harmonic_ratio=0.2, n_train=1,
+                         generator: torch.Generator = None, dtype=torch.float32, device=None,
+                         return_params: bool = False):
+    """``n`` scattered-light glitches, shape (n, duration * sample_rate): one arch each by default, or
+    sets of arches (harmonics stacked in frequency, trains in time; see the module docstring).
+
+    Parameters
+    ----------
+    n : int
+        Number of glitches.
+    sample_rate : float
+        In Hz.
+    duration : float, optional
+        Length of the output, in seconds. Default: the longest ``timeperiod`` times the largest train.
+    fringe_frequency, timeperiod : (low, high) or float
+        Peak frequency f_f (Hz) of the lowest arch and duration T (s) of each arch, drawn uniformly
+        per glitch (a single number is fixed).
+    t0 : (low, high) or float, optional
+        Centre of each glitch (of its train), in seconds from the start. Default: ``duration / 2``.
+    taper_alpha : float
+        Tukey taper over each arch (ArchEnemy: 0.2). 0 for none.
+    n_harmonics : int or list of float
+        Arches stacked at k f_f, k = 1 .. n_harmonics, with the same T and centre: a fixed number, or
+        probabilities [P(1), P(2), ...] to draw it per glitch. Default 1 (one arch).
+    harmonic_ratio : (low, high) or float
+        Strain amplitude of harmonic k over harmonic k - 1, drawn per glitch (each harmonic has its own
+        random phase). Whitened, a harmonic gains SNR where the detector is more sensitive: with L1's O3
+        noise and v2's arches (f_f 18.5-38 Hz), SNR(2 f_f) / SNR(f_f) is 3.8 times the strain ratio and
+        SNR(3 f_f) / SNR(2 f_f) 1.5 times, so the default 0.2 gives about 0.8 and 0.3, as in
+        ArchEnemy's O3b events (median 0.8).
+    n_train : int or list of float
+        Arches in a train, one every T, centred on t0: the arch's phase runs on, continuous, for
+        n_train half periods of the surface's motion. Fixed, or probabilities as ``n_harmonics``.
+        Default 1.
+    generator : torch.Generator, optional
+        For reproducible draws.
+    return_params : bool
+        Also return the drawn ``fringe_frequency``, ``timeperiod``, ``t0``, ``phi`` (the lowest
+        arch's), ``n_harmonics`` and ``n_train``.
+    """
+    work = torch.float64
+    harmonics, train = _count(n_harmonics, n, generator), _count(n_train, n, generator)
+    if duration is None:
+        duration = _upper(timeperiod) * int(train.max())
+    t0 = duration / 2 if t0 is None else t0
+    f_f, period, t0 = (_uniform(b, n, generator, work) for b in (fringe_frequency, timeperiod, t0))
+    n_out = int(round(duration * sample_rate))
+    h = torch.zeros(n, n_out, dtype=work, device=device)
+    # drawn only for sets of harmonics, so that one arch per glitch keeps its random stream
+    ratio = _uniform(harmonic_ratio, n, generator, work) if int(harmonics.max()) > 1 else torch.ones(n, dtype=work)
+    phi_first = None
+    for k in range(1, int(harmonics.max()) + 1):
+        # scattered k times: k times the phase, so fringe k f_f with the same T and centre
+        phi = _uniform((0.0, 2 * math.pi), n, generator, work)
+        phi_first = phi if phi_first is None else phi_first
+        weight = torch.where(k <= harmonics, ratio ** (k - 1), torch.zeros_like(ratio))
+        arch = _arch_train(k * f_f, period, t0, phi, train, sample_rate, n_out, taper_alpha, device)
+        h = h + weight.to(device).unsqueeze(-1) * arch
+    h = h.to(dtype)
     if return_params:
-        params = dict(fringe_frequency=f_f, timeperiod=period, t0=t0, phi=phi)
+        params = dict(fringe_frequency=f_f, timeperiod=period, t0=t0, phi=phi_first, n_harmonics=harmonics,
+                      harmonic_ratio=ratio, n_train=train)
         return h, {key: v.to(device) for key, v in params.items()}
     return h
 

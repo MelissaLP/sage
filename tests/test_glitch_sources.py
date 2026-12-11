@@ -517,3 +517,52 @@ def test_population_omicron_ratio():
                 {"parameter": "tau", "points": [[1e-4, 0.5]]}, {"points": [[1e-4, 0.5], [1e-2, 0.6]]}):
         with pytest.raises(ValueError):
             GlitchPopulation({"sample_rate": 2048.0, "classes": {"Bad": dict(base, omicron_ratio=bad)}})
+
+
+def test_scattered_light_default_is_one_arch():
+    """n_harmonics = n_train = 1 is the single arch, with the same random stream."""
+    kw = dict(duration=4.0, fringe_frequency=(20.0, 40.0), timeperiod=(2.0, 3.0))
+    one = scattered_light_arch(5, 2048, generator=torch.Generator().manual_seed(2), **kw)
+    explicit = scattered_light_arch(5, 2048, n_harmonics=1, n_train=1, generator=torch.Generator().manual_seed(2), **kw)
+    assert torch.equal(one, explicit)
+
+
+def test_scattered_light_harmonics_stack_at_multiples_of_the_fringe_frequency():
+    """Two harmonics: the spectrum's power reaches 2 f_f, one arch's stops near f_f."""
+    fs, f_f = 2048, 30.0
+    kw = dict(duration=4.0, fringe_frequency=f_f, timeperiod=3.0, taper_alpha=0.0)
+    one = scattered_light_arch(1, fs, generator=torch.Generator().manual_seed(0), dtype=torch.float64, **kw)[0]
+    two, params = scattered_light_arch(1, fs, n_harmonics=2, harmonic_ratio=1.0, dtype=torch.float64,
+                                       generator=torch.Generator().manual_seed(0), return_params=True, **kw)
+    freqs = np.fft.rfftfreq(len(one), 1 / fs)
+    band = (freqs > 1.2 * f_f) & (freqs < 1.9 * f_f)
+
+    def share(h):
+        power = np.abs(np.fft.rfft(h[0] if h.dim() > 1 else h)) ** 2
+        return power[band].sum() / power.sum()
+
+    assert share(one) < 0.01 < share(two)
+    assert int(params["n_harmonics"][0]) == 2
+
+
+def test_scattered_light_train_repeats_every_period():
+    """A train of 3 arches of T = 2 s centred at 4 s covers 1-7 s and is silent outside."""
+    fs = 1024
+    h, params = scattered_light_arch(1, fs, duration=8.0, t0=4.0, fringe_frequency=25.0, timeperiod=2.0, n_train=3,
+                                     return_params=True)
+    t = np.arange(h.shape[-1]) / fs
+    loud = np.abs(h[0].numpy()) > 1e-6
+    assert t[loud].min() >= 1.0 - 1 / fs and t[loud].max() <= 7.0
+    assert not loud[(t < 0.99) | (t > 7.01)].any()
+    assert int(params["n_train"][0]) == 3
+    with pytest.raises(ValueError):
+        scattered_light_arch(1, fs, duration=5.0, timeperiod=2.0, n_train=3)
+
+
+def test_scattered_light_counts_drawn_from_probabilities():
+    """n_harmonics = [P(1), P(2), P(3)]: every count drawn, in roughly those shares."""
+    _, params = scattered_light_arch(2000, 256, duration=4.0, fringe_frequency=20.0, timeperiod=2.0,
+                                     n_harmonics=[0.6, 0.3, 0.1], generator=torch.Generator().manual_seed(0),
+                                     return_params=True)
+    shares = np.bincount(params["n_harmonics"].numpy(), minlength=4)[1:] / 2000
+    assert np.allclose(shares, [0.6, 0.3, 0.1], atol=0.04)

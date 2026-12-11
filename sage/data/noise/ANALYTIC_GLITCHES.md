@@ -1,0 +1,149 @@
+# SAGE's analytic glitches
+
+The shapes in `analytic_glitches.py`: what each one is, where it comes from, and how its parameters were chosen.
+The code's docstring lists the differences from each source in detail; this note gives the physics and the
+measurements behind them. The scattered-light arches (Section 4) get the most detail, because SAGE extends them.
+
+## 1. Conventions
+
+- **Strain, not whitened.** Every shape $h(t)$ is a glitch in the strain, as its source defines it. `GlitchInjector`
+  (with `representation="strain"`, which `GlitchPopulation` sets) whitens it with the detector's ASD and scales it to
+  the requested SNR.
+- **The SNR is the optimal SNR,**
+  $$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde h(f)|^2}{S(f)} df ,$$
+  with $S(f)$ the one-sided PSD of the noise and $f_\text{low}$ the cut (10 Hz in eucaif v2.4). This is not the SNR
+  that Omicron or Gravity Spy report: see `OMICRON_SNR.md`.
+- **Phase.** The phase $\phi$ multiplies a sine, so $\phi = \pi/2$ makes a glitch symmetric about its centre $t_0$.
+- **Ranges.** A parameter given as `(low, high)` is drawn uniformly per glitch; a single number is fixed.
+
+## 2. McGAN's bursts
+
+From McGinn et al. 2021 (CQG 38 155005), code `cGAN/GAN_training_data.py` (MIT):
+
+| Shape | $h(t)$ | Defaults |
+|---|---|---|
+| `sine_gaussian` | $e^{-(t-t_0)^2/\tau^2} \sin(2\pi f_0 (t-t_0) + \phi)$, with $\tau = Q/(\sqrt2 \pi f_0)$ | $f_0$ 70–250 Hz, $Q$ 3–20 |
+| `ringdown` | $e^{-(t-t_0)/\tau} \sin(2\pi f_0 (t-t_0) + \phi)$ for $t > t_0$ | $f_0$ 70–250 Hz, $Q$ 9–20 |
+| `white_noise_burst` | $e^{-(t-t_0)^2/\tau}$ times white noise band-passed to 70–250 Hz | $\tau$ 1e-4 to 1e-2 s² |
+| `gaussian_blip` | $e^{-(t-t_0)^2/\tau^2}$ | $\tau$ 0.01–0.05 s |
+
+The Gaussian blip's spectrum is $\sqrt\pi \tau e^{-(\pi f \tau)^2}$, which has most of its energy below 10 Hz once
+$\tau$ is above about 30 ms. With `f_low`, $\tau$ is capped at $1/(\pi f_\text{low})$ (32 ms at 10 Hz) so that it stays
+a blip after the cut (docstring of `gaussian_blip`).
+
+## 3. Antiglitch
+
+From Lundgren's Antiglitch (arXiv:2309.06594, code `antiglitch/model.py`, MIT). Short glitches (Blip, Tomte,
+Koi_Fish, Blip_Low_Frequency) are a Gaussian bump in log frequency, with a complex amplitude and a time shift,
+
+$$\tilde h(f) = A e^{i\psi} \exp\left(-\frac{g}{2}(\ln f - \ln f_0)^2\right) e^{-2\pi i f t_0} ,$$
+
+where $f_0$ is the bump's centre in strain and $g$ (`gbw`) its inverse width: the bump's standard deviation in
+$\ln f$ is $1/\sqrt g$. SAGE's ranges per class are the 5th–95th percentiles of Antiglitch's fits to O3 glitches
+(`data/all_PE_v3.json`, table in the docstring).
+
+**Antiglitch's SNR is an optimal SNR.** Antiglitch measures each glitch's SNR by matched filtering the whitened data
+with its fitted model. If the model is the glitch, the matched filter's mean square is $\rho^2 + 2$ (two quadratures),
+so this estimates $\rho$, the quantity SAGE injects. Gravity Spy's SNR is Omicron's, $\hat\rho \approx r\rho$ with
+$r < 1$ (`OMICRON_SNR.md`). For the 3874 glitches Antiglitch fitted, the median of Gravity Spy's SNR over Antiglitch's
+(both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
+measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/Omicron_calibration.md`).
+
+## 4. Scattered-light arches (ArchEnemy)
+
+### 4.1 The physics of one arch
+
+Light that leaves the main beam, hits a moving surface and returns adds a phase proportional to the extra path. If
+the surface moves as $x(t) = x_0 \sin(2\pi f_m t)$, the round trip adds $2x(t)$ to the path, so the phase is
+
+$$\Phi(t) = \frac{4\pi}{\lambda} x(t) = \frac{4\pi x_0}{\lambda}\sin(2\pi f_m t) ,$$
+
+with $\lambda$ the laser's wavelength. The returning light beats with the main beam as $\sin(\Phi(t) + \phi)$. Its
+instantaneous frequency is the time derivative of the phase over $2\pi$,
+
+$$f(t) = \frac{1}{2\pi}\frac{d\Phi}{dt} = \frac{4\pi x_0 f_m}{\lambda}\cos(2\pi f_m t) = f_f \cos(2\pi f_m t),
+\qquad f_f = \frac{4\pi x_0 f_m}{\lambda} .$$
+
+$|f(t)|$ rises from 0 to the fringe frequency $f_f$ and falls back to 0 every half period of the motion,
+$T = 1/(2 f_m)$. In a Q-scan this is an arch of duration $T$ and height $f_f$. Writing $f_\text{rep} = f_m = 1/(2T)$
+gives ArchEnemy's template (Tolley et al. 2023, arXiv:2301.10491; code `archenemy/search/artefact_template.py`):
+
+$$h(t) = A \sin\left(\frac{f_f}{f_\text{rep}}\sin(2\pi f_\text{rep} t) + \phi\right), \qquad |t| \le T/2 ,$$
+
+tapered with a Tukey window ($\alpha = 0.2$). In v2, $f_f$ is 18.5–38 Hz (Gravity Spy's O3a peak frequencies) and
+$T$ 1.8–3.5 s.
+
+### 4.2 Sets of arches
+
+Real scattered light is rarely one arch. The same equation gives two ways to get more:
+
+- **Harmonics.** Light scattered $k$ times before it returns picks up $k$ times the phase, $k\Phi(t)$. That is an
+  arch with fringe frequency $k f_f$, the same $T$ and the same centre: arches stacked in frequency. Each extra
+  scattering costs a reflectivity factor, so the strain amplitude falls with $k$.
+- **Trains.** The surface keeps moving, so $\Phi(t)$ keeps running: every half period makes another arch. A train
+  of $M$ arches is the same equation over $M T$, with continuous phase, and arches one $T$ apart.
+
+SAGE (opt-in, default one arch): `n_harmonics` stacks arches at $k f_f$ for $k = 1, \dots, N$, each with its own
+random phase and strain amplitude `harmonic_ratio` times the previous one; `n_train` runs the phase over $M$ arches,
+tapered only at the train's ends. Both take a fixed number or probabilities $[P(1), P(2), \dots]$ drawn per glitch.
+
+### 4.3 How many: ArchEnemy's O3b events
+
+ArchEnemy searched O3b (`paper_results/subtracted_glitches/{H1,L1}_NO_INJ.txt`, 2749 arches at H1 and 1306 at L1,
+without injections). Its search finds the loudest arch, then looks for harmonics at the same time (±0.05 s, $T$
+within ±10%), clustering triggers in fringe frequency with a 4 Hz window; each harmonic is a separate row.
+Grouping rows at the same time into events, and events closer than $1.5T$ into trains:
+
+| Arches | 1 | 2 | 3 | 4 or more |
+|---|---|---|---|---|
+| Harmonics per event, H1 | 0.73 | 0.16 | 0.07 | 0.03 |
+| Harmonics per event, L1 | 0.79 | 0.14 | 0.05 | 0.01 |
+| Arches per train, H1 | 0.76 | 0.16 | 0.05 | 0.03 |
+| Arches per train, L1 | 0.66 | 0.19 | 0.07 | 0.08 |
+
+- **Frequency ratios.** The median ratio of a harmonic's fringe frequency to the event's lowest is 1.5 = 3/2: the
+  lowest arch ArchEnemy found is often the second harmonic, the first being below its band (20 Hz) or its SNR limit
+  (8). Ratios of 1.1–1.2 are probably one arch split between neighbouring templates, not harmonics.
+- **SNR ratios.** A harmonic's SNR is 0.8 times the lowest arch's (median; 5th–95th percentiles 0.3–1.7).
+- **Trains.** Gaps between consecutive events peak near $T$: 16% (H1) and 25% (L1) are within $0.8$–$1.2 T$.
+
+These are ArchEnemy's detections, so they undercount: harmonics and arches below its SNR limit, or outside its
+template bank, are missing.
+
+**From SNR ratio to strain ratio.** Whitened, a harmonic gains SNR where the detector is more sensitive. With L1's
+O3 noise and v2's arches, at equal strain amplitude $\rho(2f_f)/\rho(f_f)$ is 3.8 (median, 16–84%: 2.8–8.2) and
+$\rho(3f_f)/\rho(2f_f)$ is 1.5. So `harmonic_ratio = 0.2` (the default) gives SNR ratios of about 0.8 and 0.3.
+
+The calibration's `ScatteredLightSet` class draws harmonics with $[0.76, 0.15, 0.06, 0.03]$ and trains with
+$[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3).
+
+### 4.4 ArchEnemy's SNR and Gravity Spy's
+
+ArchEnemy's SNR is a matched filter against one arch, normalised with the PSD (15 Hz cut). Pairing its O3b arches
+with Gravity Spy's `Scattered_Light` triggers within $\pm T/2$ (median offset 0.05 s), the median of Gravity Spy's
+SNR over ArchEnemy's (12–200) is
+
+| ArchEnemy SNR used | Gravity Spy / ArchEnemy | n |
+|---|---|---|
+| loudest arch of the event | 1.01 | 854 |
+| all harmonics, $\sqrt{\sum_k \rho_k^2}$ | 0.90 | 998 |
+| events of one arch | 0.96 | 440 |
+| events of several harmonics | 0.85 | 558 |
+
+The sum in quadrature assumes orthogonal harmonics, true where they are in separate frequency bands. With it, the
+ratio drops below 1, as Omicron's bound requires; with one arch, ArchEnemy misses the harmonics' energy. Because
+ArchEnemy still misses what is below its limit or unlike its template, its SNR is a lower bound on the optimal SNR,
+and these ratios are upper bounds on Omicron's $r$ for real scattered light. So SNRs taken from ArchEnemy would make
+SAGE's arches too faint, not too bright.
+
+### 4.5 What sets of arches do to Omicron's ratio
+
+The ideal-tile model of `OMICRON_SNR.md` (Section 3) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
+glitches each:
+
+*Pending: filled in when `tile_ratio.py` finishes.*
+
+## 5. Not analytic
+
+gengli's GAN blips are in `gengli_glitches.py`; DeepExtractor's reconstructions of real glitches are in
+`glitch_bank.py` (`sage/data/noise/README.md`).

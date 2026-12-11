@@ -99,7 +99,8 @@ def test_nonphysical_off_and_config_errors():
 
 
 def test_calibration_population_is_v2s_plus_sine_gaussian():
-    """The Omicron calibration's population must stay v2's (plus SineGaussian, its reference class)."""
+    """The Omicron calibration's population must stay v2's (plus SineGaussian, its reference class, and sets of
+    scattered-light arches, which only change v2's ScatteredLight by n_harmonics, n_train and duration)."""
     import yaml
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "eucaif"
@@ -107,4 +108,10 @@ def test_calibration_population_is_v2s_plus_sine_gaussian():
     calibration = yaml.safe_load((root / "omicron_calibration" / "sage_v2_calibration.yaml").read_text())
     extra = calibration["classes"].pop("SineGaussian")
     assert extra["generator"] == "sine_gaussian"
+    single = {k: v for k, v in v2["classes"]["ScatteredLight"].items() if k != "duration"}
+    for name in ("ScatteredLightH2", "ScatteredLightH3", "ScatteredLightT2", "ScatteredLightT3", "ScatteredLightSet"):
+        arches = calibration["classes"].pop(name)
+        assert arches["rate"] == 0.0
+        assert {k: v for k, v in arches.items() if k not in ("n_harmonics", "n_train", "duration", "rate")} == \
+            {k: v for k, v in single.items() if k != "rate"}
     assert calibration == v2
