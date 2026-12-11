@@ -256,9 +256,12 @@ detector does. The whitened SNR of one arch falls steeply below about 20 Hz (des
 30 Hz, 0.44 at 20 Hz, 0.13 at 12 Hz, 0.04 at 10 Hz, 0.0003 at 8 Hz). Whether the fundamental is hidden then depends
 on the noise and the band, not on a parameter. In O3, with ArchEnemy's 20 Hz band, it often is: ArchEnemy's frequency
 ratios of 3/2 and 4/3 (section 4.3) say its lowest arch is often harmonic 2 or 3. With the design ASD cut at 10 Hz
-(gengli), it mostly is not: in 600 simulated stacks (the settings of point 5) the fundamental has at least a quarter
-of the loudest arch's SNR in 98%, and the visible spacing is mostly $2\times$. The fundamental starts at 10 Hz: one arch below that has almost no power above the
-10 Hz cut (none at 8 Hz), and rescaling it to the drawn SNR would give an absurd strain.
+(gengli), it is not: in 600 simulated stacks (the settings of point 5) the fundamental has at least a quarter of the
+loudest arch's SNR in all of them, and the visible spacing is $2\times$. In gengli the fundamental starts at 12 Hz:
+below that a lone arch keeps under half its power above the 10 Hz cut (none at 8 Hz), and rescaling it to the drawn
+SNR leaves a flat sliver at the cut with an absurd strain. The whitening high-pass and the glitch cut must be the same
+(10 Hz in gengli, as in EUCAIF v2.4): with a 15 Hz high-pass and a 10 Hz cut, the SNR counts power that is then
+removed.
 
 **The numbers, and why they are approximate.**
 
@@ -270,15 +273,15 @@ of the loudest arch's SNR in 98%, and the visible spacing is mostly $2\times$. T
    ArchEnemy's median SNR ratio of 0.8 (section 4.3). The whitened SNR gain from one harmonic to the next depends on
    their spacing: with the design ASD and $f_f$ 20–80 Hz, $\rho(2f)/\rho(f) = 1.52$, $\rho(3f/2)/\rho(f) = 1.34$ and
    $\rho(4f/3)/\rho(f) = 1.26$, so 0.8 needs $\rho_h$ = 0.53, 0.59 or 0.64. gengli uses 0.6, for the 3/2 spacing
-   ArchEnemy sees most; where the spacing is $2\times$ (most of gengli's stacks) this gives about 0.9. One $\rho_h$ for
+   ArchEnemy sees most; where the spacing is $2\times$ (gengli's stacks) this gives about 0.9. One $\rho_h$ for
    all $k$ is itself a simplification (each bounce loses its own fraction).
 3. **Different detectors and noise.** ArchEnemy's numbers are O3b H1 and L1; gengli's data use the design ASD, more
    sensitive below 20 Hz, so more of each stack shows there than in O3b.
 4. **ArchEnemy undercounts.** Below its SNR limit, or unlike its template, it finds nothing; Udall and Davis's O2
    event has at least 8 harmonics [5].
-5. **The fundamental's range is a choice.** With $f_f$ uniform in 10–60 Hz, $N$ drawn with $[0.4, 0.3, 0.2, 0.1]$,
-   $\rho_h = 0.6$ and $T$ 1.8–3.5 s, the lowest visible arch has median 36 Hz (5–95%: 13–58 Hz; ArchEnemy's lowest,
-   in O3 above 20 Hz: 30 Hz) and the visible count is 1, 2, 3, 4 in 45, 28, 18, 10% (ArchEnemy's events: 73–79% one).
+5. **The fundamental's range is a choice.** With $f_f$ uniform in 12–60 Hz, $N$ drawn with $[0.4, 0.3, 0.2, 0.1]$,
+   $\rho_h = 0.6$ and $T$ 1.8–3.5 s, the lowest visible arch has median 37 Hz (5–95%: 14–58 Hz; ArchEnemy's lowest,
+   in O3 above 20 Hz: 30 Hz) and the visible count is 1, 2, 3, 4 in 44, 27, 18, 10% (ArchEnemy's events: 73–79% one).
    Neither distribution is fitted.
 
 **What this mixes, on purpose.** The physics fixes what cannot vary (integer harmonics, one $T$ and centre per
