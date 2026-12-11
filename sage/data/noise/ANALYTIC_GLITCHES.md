@@ -18,7 +18,7 @@ measurements behind them. The scattered-light arches (Section 4) get the most de
 
 ## 2. McGAN's bursts
 
-From McGinn et al. 2021 (CQG 38 155005), code `cGAN/GAN_training_data.py` (MIT):
+From McGinn et al. 2021 [1], code `cGAN/GAN_training_data.py` (MIT):
 
 | Shape | $h(t)$ | Defaults |
 |---|---|---|
@@ -33,7 +33,7 @@ a blip after the cut (docstring of `gaussian_blip`).
 
 ## 3. Antiglitch
 
-From Lundgren's Antiglitch (arXiv:2309.06594, code `antiglitch/model.py`, MIT). Short glitches (Blip, Tomte,
+From Antiglitch, Bondarescu, Lundgren and Macas 2023 [2] (code `antiglitch/model.py`, MIT). Short glitches (Blip, Tomte,
 Koi_Fish, Blip_Low_Frequency) are a Gaussian bump in log frequency, with a complex amplitude and a time shift,
 
 $$\tilde h(f) = A e^{i\psi} \exp\left(-\frac{g}{2}(\ln f - \ln f_0)^2\right) e^{-2\pi i f t_0} ,$$
@@ -66,11 +66,11 @@ $$f(t) = \frac{1}{2\pi}\frac{d\Phi}{dt} = \frac{4\pi x_0 f_m}{\lambda}\cos(2\pi 
 
 $|f(t)|$ rises from 0 to the fringe frequency $f_f$ and falls back to 0 every half period of the motion,
 $T = 1/(2 f_m)$. In a Q-scan this is an arch of duration $T$ and height $f_f$. Writing $f_\text{rep} = f_m = 1/(2T)$
-gives ArchEnemy's template (Tolley et al. 2023, arXiv:2301.10491; code `archenemy/search/artefact_template.py`):
+gives ArchEnemy's template (Tolley et al. 2023 [3]; code `archenemy/search/artefact_template.py`):
 
 $$h(t) = A \sin\left(\frac{f_f}{f_\text{rep}}\sin(2\pi f_\text{rep} t) + \phi\right), \qquad |t| \le T/2 ,$$
 
-tapered with a Tukey window ($\alpha = 0.2$). In v2, $f_f$ is 18.5–38 Hz (Gravity Spy's O3a peak frequencies) and
+tapered with a Tukey window ($\alpha = 0.2$). In v2, $f_f$ is 18.5–38 Hz (Gravity Spy's O3a peak frequencies [4]) and
 $T$ 1.8–3.5 s.
 
 ### 4.2 Sets of arches: harmonics and trains
@@ -117,7 +117,7 @@ tapered only at the train's ends. Both take a fixed number or probabilities $[P(
 
 ### 4.3 How many: ArchEnemy's O3b events
 
-**The data.** ArchEnemy searched O3b without injections; its results are `paper_results/subtracted_glitches/
+**The data.** ArchEnemy [3] searched O3b without injections; its results are `paper_results/subtracted_glitches/
 {H1,L1}_NO_INJ.txt`, 2749 rows at H1 and 1306 at L1. Each row is one detected arch: its fringe frequency $f_f$,
 period $T$, matched-filter SNR $\rho$ and central time $t_c$. ArchEnemy's search first finds the loudest arch of a
 stretch of data, then looks for harmonics at the same time (within $\pm 0.05$ s, with $T$ within $\pm 10\%$),
@@ -205,3 +205,16 @@ glitches each:
 
 gengli's GAN blips are in `gengli_glitches.py`; DeepExtractor's reconstructions of real glitches are in
 `glitch_bank.py` (`sage/data/noise/README.md`).
+
+## References
+
+1. J. McGinn et al., "Generalised gravitational wave burst generation with generative adversarial networks", Class. Quantum Grav. 38, 155005 (2021), doi:10.1088/1361-6382/ac09cc. Code:
+   https://github.com/jmcginn/McGANn (MIT).
+2. R. Bondarescu, A. Lundgren and R. Macas, "Antiglitch: a quasi-physical model for removing short glitches from LIGO
+   and Virgo data", arXiv:2309.06594 (2023). Code: https://github.com/andrew-lundgren/antiglitch (MIT).
+3. A. E. Tolley, G. S. Cabourn Davies, I. W. Harry and A. P. Lundgren, "ArchEnemy: removing scattered-light glitches
+   from gravitational wave data", Class. Quantum Grav. 40, 165005 (2023), doi:10.1088/1361-6382/ace22f,
+   arXiv:2301.10491. Code and O3b results: https://github.com/ArthurTolley/ArchEnemy (GPL-3.0; SAGE copies no code).
+4. J. Glanzer et al., "Data quality up to the third observing run of Advanced LIGO: Gravity Spy glitch
+   classifications", Class. Quantum Grav. 40, 065004 (2023), doi:10.1088/1361-6382/acb633; tables on Zenodo,
+   doi:10.5281/zenodo.5649212 (CC BY 4.0).

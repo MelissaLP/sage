@@ -111,8 +111,9 @@ Documentation:
     3. Scattered-light arches (``scattered_light_arch``)
     ----------------------------------------------------
 
-    Model: A. Tolley et al., "ArchEnemy: Removing scattered-light glitches from
-    gravitational wave data", arXiv:2301.10491 (2023); reference code at
+    Model: A. E. Tolley et al., "ArchEnemy: Removing scattered-light glitches from
+    gravitational wave data", Class. Quantum Grav. 40, 165005 (2023), doi:10.1088/1361-6382/ace22f,
+    arXiv:2301.10491; reference code at
     https://github.com/ArthurTolley/ArchEnemy, ``archenemy/search/artefact_template.py``.
 
     Written from the paper's equation below; it copies no ArchEnemy code (GPL-3.0).
