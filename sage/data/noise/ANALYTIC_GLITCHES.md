@@ -238,7 +238,33 @@ SAGE's arches too faint, not too bright.
 The ideal-tile model of `eucaif/omicron_calibration/OMICRON_SNR.md` (Section 3) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
 glitches each:
 
-*Pending: filled in when `tile_ratio.py` finishes.*
+**Why sets lower $r$.** Omicron reports the SNR of its loudest tile, $\hat\rho \approx \rho_\text{tile}$. Split a glitch
+into $M$ parts that fall in separate tiles (separate in time for a train, in frequency for harmonics), with optimal
+SNRs $\rho_j$. If they barely overlap they are orthogonal, so $\rho^2 = \sum_j \rho_j^2$, and Omicron sees at most the
+loudest part, with its own single-arch ratio $r_1$:
+
+$$r = \frac{\hat\rho}{\rho} \approx r_1 \frac{\max_j \rho_j}{\sqrt{\sum_j \rho_j^2}} .$$
+
+For a train of $M$ equal arches this is $r_1/\sqrt M$. For harmonics with SNR ratios $s_k = \rho_k/\rho_1$ to the
+lowest (about 0.8 and then 0.3 of that with `harmonic_ratio = 0.2` in L1's O3 noise, section 4.3), it is
+$r_1/\sqrt{1 + s_2^2 + s_3^2 + \dots}$.
+
+**Results** (`tile_ratio.py`, L1's O3 ASD, cut at 10 Hz, 60 glitches per class; `sage_v2_calibration.yaml`):
+
+| Class | Arches | $r$ median (16–84%) | Expected from $r_1 = 0.82$ |
+|---|---|---|---|
+| ScatteredLight | 1 | 0.82 (0.76–0.93) | (0.82) |
+| ScatteredLightH2 | 2 harmonics | 0.65 (0.59–0.69) | $0.82/\sqrt{1 + 0.8^2} = 0.64$ |
+| ScatteredLightH3 | 3 harmonics | 0.65 (0.58–0.68) | $0.82/\sqrt{1 + 0.8^2 + 0.24^2} = 0.62$ |
+| ScatteredLightT2 | train of 2 | 0.58 (0.54–0.65) | $0.82/\sqrt 2 = 0.58$ |
+| ScatteredLightT3 | train of 3 | 0.47 (0.44–0.53) | $0.82/\sqrt 3 = 0.47$ |
+| ScatteredLightSet | ArchEnemy's mix | 0.78 (0.56–0.90) | |
+
+The simple model explains every class to within 0.03: Omicron's SNR for a set of arches is, to a good approximation,
+its loudest arch's. With ArchEnemy's mix (section 4.3), the median falls only from 0.82 to 0.78, as most glitches are
+one arch, but the spread widens (0.56–0.90), so one $r$ per class describes sets poorly; a correction should use each
+glitch's $n_\text{harmonics}$, harmonic SNRs and $n_\text{train}$, which SAGE stores. These numbers are for v2's
+calibration classes, not for gengli's full stacks (section 4.6), and are from the ideal-tile model, not Omicron itself.
 
 ### 4.6 Technical note: physics and ArchEnemy, mixed by design
 
