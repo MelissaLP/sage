@@ -272,6 +272,10 @@ SAGE's scattered light (with gengli's data from 11 December 2026) takes its **fo
 and its **numbers** from ArchEnemy's O3b detections (section 4.3). The two describe different things, so the numbers
 are an approximation.
 
+![Before: one arch at 20-80 Hz. After: the stack from the fundamental, with partial trains](../../../docs/_static/analytic_glitches/before_after.png)
+
+*gengli's ScatteredLight before and after 11 December 2026 (simulated, no noise; `docs/make_before_after_figure.py`).*
+
 **The form.** Light scattered $k$ times has phase $k\Phi(t)$, so a glitch is the stack
 
 $$h(t) = \sum_{k=1}^{N} a_k \sin\left(k \frac{f_f}{f_m}\sin(2\pi f_m t) + \phi_k\right), \qquad a_k = A\,\rho_h^{k-1},$$
