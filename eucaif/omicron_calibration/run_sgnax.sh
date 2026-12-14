@@ -9,11 +9,11 @@ set -euo pipefail
 frame=$1
 IFS=- read -r obs frame_type gps duration <<< "${frame%.gwf}"
 ifo=${frame_type%%_*}
-# a LAL cache line (obs, type, start, duration, url), as gw_data_find --lal-cache writes
-echo "$obs $frame_type $gps $duration file://localhost$PWD/$frame" > frame.lcf
+# a LAL cache line (obs, type, start, duration, url), as gw_data_find --lal-cache writes; sgnax wants .cache
+echo "$obs $frame_type $gps $duration file://localhost$PWD/$frame" > frame.cache
 
 # sgnax's defaults already match Omicron's, except the threshold (5.5); --cluster-dt 0.1 s is its default
-sgnax-qtransform --data-source frames --frame-cache frame.lcf --ifo "$ifo" --channel-name "$ifo:SAGE-INJ_STRAIN" \
+sgnax-qtransform --data-source frames --frame-cache frame.cache --ifo "$ifo" --channel-name "$ifo:SAGE-INJ_STRAIN" \
     --gps-start-time "$gps" --gps-end-time "$((gps + duration))" \
     --frequency-range 10 8192 --q-range 3.3166 150 --mismatch 0.2 --snr-threshold 5 \
     --chunk-duration 64 --chunk-overlap 4 --cluster-dt 0.1 --whiten-sample-rate 16384 \
