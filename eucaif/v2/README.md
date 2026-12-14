@@ -77,7 +77,7 @@ and recomputes everything; it reproduces GWForge's published Blip and Tomte numb
 | Tomte (Antiglitch) | 0.22 | 6.28 | 32-61 Hz | 2.2-2.4 |
 | Blip_Low_Frequency (Antiglitch) | 0.45 | 2.50 | 38-125 Hz | 4.8 |
 | Koi_Fish (Antiglitch) | 2.28 | 1.43 | 32-412 Hz | 1.35 |
-| Scattered_Light (ArchEnemy arch) | 3.03 | 1.90 | 18-38 Hz | 2.4 |
+| Scattered_Light (ArchEnemy arches: harmonics and trains, since v2.4) | 3.03 | 1.90 | 18-38 Hz | 2.4 |
 
 The Antiglitch classes are ported from the [Antiglitch repository](https://github.com/andrew-lundgren/antiglitch)
 (A. Lundgren, MIT; [arXiv:2309.06594](https://arxiv.org/abs/2309.06594)): its glitch model, in torch, with
@@ -207,9 +207,9 @@ clean checkout of it, so `sage_version` in the file is the tag. Each release reg
 |---|---|
 | `eucaif-dataset-v2.0` | GWForge sine-Gaussians for Blip, Tomte, Blip_Low_Frequency; no Koi_Fish |
 | `eucaif-dataset-v2.1` | Antiglitch for Blip, Tomte, Blip_Low_Frequency and Koi_Fish |
-| v2.2 (current code; tag `eucaif-dataset-v2.2` still to be made) | SAGE `main` merged: BBH waveforms from its IMRPhenomPv2 (LAL's time correction, tc and taper conventions) and PyCBC's chirp-distance convention (distances ~1.3% lower, SNRs ~1.3% higher); whitening as gwpy >= 4 (5e-4 from v2.1's gwpy-3 whitening). Glitches and noise as v2.1 apart from the whitening change. Generation ~20% slower. |
+| `eucaif-dataset-v2.2` | SAGE `main` merged: BBH waveforms from its IMRPhenomPv2 (LAL's time correction, tc and taper conventions) and PyCBC's chirp-distance convention (distances ~1.3% lower, SNRs ~1.3% higher); whitening as gwpy >= 4 (5e-4 from v2.1's gwpy-3 whitening). Glitches and noise as v2.1 apart from the whitening change. Generation ~20% slower. |
 | v2.3 (tag `eucaif-dataset-v2.3`) | analytic glitches injected as **strain** (as Antiglitch, ArchEnemy and McGAN define them), not as whitened shapes: whitened, their power moves to where the detector is most sensitive (an Antiglitch Blip with f0 = 12 Hz now peaks near 60 Hz, as in Antiglitch's fits). Same classes, times and SNRs; BBH and noise as v2.2. |
-| v2.4 (current code; tag `eucaif-dataset-v2.4` still to be made) | the measured O3 noise of H1 and L1 (LIGO-T2000012) instead of `aLIGOZeroDetHighPower`, zero below 10 Hz; whitening, glitch cut and Q-transforms from 10 Hz (were 15 Hz); GaussianBlip's tau capped at 32 ms. Everything changes: O3 noise is louder than the design curve, so the BBH signals, at physical distances, have lower SNRs. |
+| `eucaif-dataset-v2.4` | the measured O3 noise of H1 and L1 (LIGO-T2000012) instead of `aLIGOZeroDetHighPower`, zero below 10 Hz; whitening, glitch cut and Q-transforms from 10 Hz (were 15 Hz); GaussianBlip's tau capped at 32 ms; ScatteredLight as the full stack of harmonics from the fundamental (12-60 Hz) and trains of arches, numbers from ArchEnemy (`sage/data/noise/ANALYTIC_GLITCHES.md`, section 4.6), was one arch at 18.5-38 Hz. Everything changes: O3 noise is louder than the design curve, so the BBH signals, at physical distances, have lower SNRs. |
 
 Same seeds therefore give different BBH examples in v2.1 and v2.2, and different glitch shapes (same
 classes, times and SNRs) in v2.2 and v2.3; noise-only examples without glitches differ only by the whitening change.

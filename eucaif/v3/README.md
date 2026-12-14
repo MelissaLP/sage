@@ -28,7 +28,8 @@ H1 cache.
 | Splits | independent seeds | `gps_blocks` (disjoint GPS blocks) or `random` (anywhere) |
 | Extra outputs | | `gps`, `sources`, the ASD, Gravity Spy `tags` |
 
-The stored window (1 s + 2 s frame + 1 s), the BBH prior, `tc` and the glitch populations are v2.3's.
+The stored window (1 s + 2 s frame + 1 s), the BBH prior and `tc` are v2.3's; the glitch populations are v2.4's
+(`../v2/sage_analytic_glitches.yaml`; v3.0 used v2.3's, with ScatteredLight as one arch).
 
 ## Workflow
 
@@ -136,7 +137,7 @@ To add a method, subclass `Whitener` in `eucaif/v3/whitening.py`, set `name`, im
 - **BBH:** SAGE waveforms, `IMRPhenomPv2` by default. SAGE also has IMRPhenomD, XAS, XHM, XP and XPHM
   (`signal.approximant`; the prior must provide their parameters). Physical distances, or a network SNR drawn
   from `snr_range` against the window's PSD.
-- **Glitches:** v2.3's analytic shapes (strain) with Gravity Spy O3a rates, plus v2's non-physical (McGAN)
+- **Glitches:** v2.4's analytic shapes (strain) with Gravity Spy O3a rates, plus v2's non-physical (McGAN)
   shapes. `glitches.probability: 0` turns the physical ones off; `glitches: null` turns all of them off. V1 has
   no rates yet, so a network with V1 stops with an error.
 - **Real glitches** in the background are not removed. If `glitch_tags` points to Gravity Spy tables (Zenodo
