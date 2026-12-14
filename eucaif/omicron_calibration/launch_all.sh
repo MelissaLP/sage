@@ -2,14 +2,15 @@
 # The whole calibration in one DAG, from ldas-grid, split into chunks that run in parallel. Each chunk is a small run
 # of its own (<run>/chunk_<i>): its frames (make_injections.sub, its own seed and GPS start), then Omicron
 # (launch_omicron.sh, as a sub-DAG) and sgnax (launch_sgnax.sh) on them, then pack_triggers.py packs each pipeline's
-# triggers into one file and removes the rest; once every chunk is done, match_triggers.py for each pipeline on all
+# triggers into one file and removes the rest, frames included; once every chunk is done, match_triggers.py for each pipeline on all
 # chunks together. It submits.
 #
 #   bash launch_all.sh <run folder> [per class] [chunks] [config] [disk per chunk]
 #   bash launch_all.sh ~/GANs/omicron_v24 1000 20       # 20 chunks of 50 per class, about 15 frames each
 #
 # The run folder must hold the ASD aligo_O3actual_L1.txt; the sgnax image ~/sgnax.sif must exist (launch_sgnax.sh).
-# out: <run>/chunk_<i>/{injections,omicron,sgnax}, omicron_triggers.h5, sgnax_triggers.h5; <run>/injections.csv (all chunks), results_omicron, results_sgnax;
+# out: <run>/run_info.txt (what remakes the frames); <run>/chunk_<i>/{injections (no frames),omicron,sgnax},
+# omicron_triggers.h5, sgnax_triggers.h5; <run>/injections.csv (all chunks), results_omicron, results_sgnax;
 # the DAG and its logs in <run>/dag.
 set -eo pipefail
 
@@ -31,6 +32,14 @@ CHUNK_GPS_STEP=1000000  # s between chunk starts: far more than a chunk spans, s
 ls -d "$RUN"/chunk_* > /dev/null 2>&1 && { echo "$RUN has chunk_* folders: remove them first"; exit 1; }
 PER_CHUNK=$((PER_CLASS / CHUNKS))
 mkdir -p "$DAG"
+
+# What remakes the run, as the frames are removed: SAGE's commit, the arguments, and each chunk's seed and GPS start
+{
+    echo "sage commit: $(git -C "$SAGE" rev-parse HEAD)$(git -C "$SAGE" diff --quiet HEAD || echo ' (with local changes)')"
+    echo "per class: $PER_CLASS; chunks: $CHUNKS ($PER_CHUNK per class each); config: $CONFIG"
+    echo "make_injections.py --asd aligo_O3actual_L1.txt --per-class $PER_CHUNK --f-low 10 --seed <i> --gps-start <gps>"
+    for ((i = 0; i < CHUNKS; i++)); do echo "chunk_$i: seed $i, gps-start $((GPS_START + i * CHUNK_GPS_STEP))"; done
+} > "$RUN/run_info.txt"
 
 # After both searches of every chunk: merge the injections, then match each pipeline's triggers (igwn environment)
 cat > "$DAG/match.sh" <<EOF
@@ -78,6 +87,8 @@ python "$HERE/pack_triggers.py" "$CHUNK/omicron/triggers/*/*.h5" --out "$CHUNK/o
     --delete "$CHUNK/omicron/triggers" "$CHUNK/omicron/merge"
 python "$HERE/pack_triggers.py" "$CHUNK/sgnax/triggers/*.h5" --out "$CHUNK/sgnax_triggers.h5" \\
     --delete "$CHUNK/sgnax/triggers"
+# the frames too, once both are packed: seed and GPS start (run_info.txt) remake them
+rm -rf "$CHUNK/injections/frames"
 EOF
     chmod +x "$DAG/prepare_$i.sh" "$DAG/pack_$i.sh"
 

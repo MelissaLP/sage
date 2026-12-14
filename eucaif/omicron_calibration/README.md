@@ -85,13 +85,18 @@ All of it in one DAG, split into chunks that run in parallel (each: frames, then
 all), from `~/sage`: `bash eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000 20` (20 chunks of 50 per
 class); follow it with `condor_q -dag`.
 
+Reproducibility: once a chunk's triggers are packed (one file per pipeline), its frames are removed. Chunk $i$ is
+`make_injections.py --per-class <per class / chunks> --f-low 10 --seed i --gps-start 1400000000 + i x 1000000`, with
+the noise of frame $k$ seeded by `seed x 100003 + k`, so the same SAGE commit and image (sage_cpu.sif) remake it; `run_info.txt` in the
+run folder records the commit and every chunk's seed and GPS start, and `injections.csv` every glitch's parameters.
+
 ```mermaid
 flowchart TD
     L["launch_all.sh: checks, placeholders, writes and submits dag/calibration.dag"] --> D0 & D1 & DN
     subgraph C0["chunk_0 (seed 0)"]
         D0["data_0: make_injections.sub<br/>14 classes x 50, about 15 frames"]
         D0 -- "POST prepare_0.sh" --> O0["omicron_0: sub-DAG"] & S0["sgnax_0: one job per frame"]
-        O0 & S0 --> P0["pack_0: POST pack_triggers.py<br/>one file per pipeline, removes the rest"]
+        O0 & S0 --> P0["pack_0: POST pack_triggers.py<br/>one file per pipeline, removes the rest and the frames"]
     end
     subgraph C1["chunk_1 (seed 1)"]
         D1["data_1"] -- "POST prepare_1.sh" --> O1["omicron_1"] & S1["sgnax_1"] --> P1["pack_1"]
