@@ -86,14 +86,20 @@ classes:
     duration: 0.5
 
   ScatteredLight:
-    # Gravity Spy's Scattered_Light as one ArchEnemy arch (Tolley et al. 2023, CQG 40 165005, arXiv:2301.10491);
-    # the fringe frequency (top of the arch) follows Omicron's peak frequency. O3a: 3.03/h at H1,
-    # 1.90/h at L1; peak frequency 18-38 Hz; SNR index 2.39; Omicron durations 1-8.5 s, capped here
-    # at 3.5 s so arches fit in 4 s windows (raise timeperiod and duration for longer windows).
+    # Gravity Spy's Scattered_Light as ArchEnemy arches (Tolley et al. 2023, CQG 40 165005, arXiv:2301.10491).
+    # O3a: 3.03/h at H1, 1.90/h at L1; SNR index 2.39; Omicron durations 1-8.5 s, capped here at 3.5 s so arches
+    # fit in 4 s windows (raise timeperiod and duration for longer windows).
+    # Since v2.4: the full stack of harmonics from the fundamental, and trains, as gengli; numbers from ArchEnemy,
+    # approximate: sage/data/noise/ANALYTIC_GLITCHES.md, section 4.6. (Before v2.4: one arch, fringe frequency
+    # 18.5-38 Hz, Omicron's peak frequency.)
     generator: scattered_light_arch
     rate: {H1: 3.028, L1: 1.898}
-    fringe_frequency: [18.5, 37.8]
+    fringe_frequency: [12.0, 60.0]           # the fundamental; below ~20 Hz the whitening fades it
     timeperiod: [1.8, 3.5]
+    n_harmonics: [0.4, 0.3, 0.2, 0.1]        # from the fundamental, so more than ArchEnemy's visible counts
+    harmonic_ratio: 0.6                      # strain per extra bounce: ArchEnemy's SNR ratio 0.8 at 3/2 spacing
+    n_train: [0.71, 0.17, 0.12]              # ArchEnemy O3b
+    partial_train: true                      # trains run past the 4 s window, one arch centred
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
@@ -150,16 +156,29 @@ classes:
     snr_index: 0.0
     duration: 1.0
 
-  # Calibration only, not in v2's data: sets of scattered-light arches (sage/data/noise/ANALYTIC_GLITCHES.md),
-  # v2's ScatteredLight with harmonics stacked at k f_f (H2, H3) or trains of arches one T apart (T2, T3), to
-  # measure r against the number of arches; ScatteredLightSet draws both from ArchEnemy's O3b events (H1 and L1
-  # averaged; trains capped at 3 so that the matching window stays within the 16 s spacing).
+  # Calibration only, not in v2's data: v2.4's ScatteredLight with a fixed set of arches (sage/data/noise/
+  # ANALYTIC_GLITCHES.md), one arch, harmonics stacked at k f_f (H2, H3) or trains of arches one T apart
+  # (T2, T3, whole in the window), to measure r against the number of arches.
+  ScatteredLightArch:
+    generator: scattered_light_arch
+    rate: 0.0
+    fringe_frequency: [12.0, 60.0]
+    timeperiod: [1.8, 3.5]
+    n_harmonics: 1
+    n_train: 1
+    harmonic_ratio: 0.6
+    snr_range: [5.0, 200.0]
+    snr_index: 2.4
+    duration: 3.6
+
   ScatteredLightH2:
     generator: scattered_light_arch
     rate: 0.0
-    fringe_frequency: [18.5, 37.8]
+    fringe_frequency: [12.0, 60.0]
     timeperiod: [1.8, 3.5]
     n_harmonics: 2
+    n_train: 1
+    harmonic_ratio: 0.6
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
@@ -167,9 +186,11 @@ classes:
   ScatteredLightH3:
     generator: scattered_light_arch
     rate: 0.0
-    fringe_frequency: [18.5, 37.8]
+    fringe_frequency: [12.0, 60.0]
     timeperiod: [1.8, 3.5]
     n_harmonics: 3
+    n_train: 1
+    harmonic_ratio: 0.6
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
@@ -177,9 +198,11 @@ classes:
   ScatteredLightT2:
     generator: scattered_light_arch
     rate: 0.0
-    fringe_frequency: [18.5, 37.8]
+    fringe_frequency: [12.0, 60.0]
     timeperiod: [1.8, 3.5]
+    n_harmonics: 1
     n_train: 2
+    harmonic_ratio: 0.6
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 7.1
@@ -187,34 +210,11 @@ classes:
   ScatteredLightT3:
     generator: scattered_light_arch
     rate: 0.0
-    fringe_frequency: [18.5, 37.8]
-    timeperiod: [1.8, 3.5]
-    n_train: 3
-    snr_range: [5.0, 200.0]
-    snr_index: 2.4
-    duration: 10.6
-
-  ScatteredLightSet:
-    generator: scattered_light_arch
-    rate: 0.0
-    fringe_frequency: [18.5, 37.8]
-    timeperiod: [1.8, 3.5]
-    n_harmonics: [0.76, 0.15, 0.06, 0.03]
-    n_train: [0.71, 0.17, 0.12]
-    snr_range: [5.0, 200.0]
-    snr_index: 2.4
-    duration: 10.6
-
-  ScatteredLightV24:
-    # Calibration only: v2.4's ScatteredLight exactly (../v2/sage_analytic_glitches.yaml), at rate 0
-    generator: scattered_light_arch
-    rate: 0.0
     fringe_frequency: [12.0, 60.0]
     timeperiod: [1.8, 3.5]
-    n_harmonics: [0.4, 0.3, 0.2, 0.1]
+    n_harmonics: 1
+    n_train: 3
     harmonic_ratio: 0.6
-    n_train: [0.71, 0.17, 0.12]
-    partial_train: true
     snr_range: [5.0, 200.0]
     snr_index: 2.4
-    duration: 3.6
+    duration: 10.6

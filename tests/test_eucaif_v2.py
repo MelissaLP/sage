@@ -100,7 +100,7 @@ def test_nonphysical_off_and_config_errors():
 
 def test_calibration_population_is_v2s_plus_sine_gaussian():
     """The Omicron calibration's population must stay v2's (plus SineGaussian, its reference class, and sets of
-    scattered-light arches, which only change v2's ScatteredLight by n_harmonics, n_train and duration)."""
+    scattered-light arches, which only fix v2's ScatteredLight's n_harmonics and n_train)."""
     import yaml
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "eucaif"
@@ -109,9 +109,9 @@ def test_calibration_population_is_v2s_plus_sine_gaussian():
     extra = calibration["classes"].pop("SineGaussian")
     assert extra["generator"] == "sine_gaussian"
     single = {k: v for k, v in v2["classes"]["ScatteredLight"].items() if k != "duration"}
-    for name in ("ScatteredLightH2", "ScatteredLightH3", "ScatteredLightT2", "ScatteredLightT3", "ScatteredLightSet"):
+    fixed = ("n_harmonics", "n_train", "partial_train", "duration", "rate")
+    for name in ("ScatteredLightArch", "ScatteredLightH2", "ScatteredLightH3", "ScatteredLightT2", "ScatteredLightT3"):
         arches = calibration["classes"].pop(name)
         assert arches["rate"] == 0.0
-        assert {k: v for k, v in arches.items() if k not in ("n_harmonics", "n_train", "duration", "rate")} == \
-            {k: v for k, v in single.items() if k != "rate"}
+        assert {k: v for k, v in arches.items() if k not in fixed} == {k: v for k, v in single.items() if k not in fixed}
     assert calibration == v2

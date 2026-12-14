@@ -185,7 +185,7 @@ trains with $N_t = 1, 2, 3, \dots$ arches (1951 events at H1, 1015 at L1). Each 
 Counting both together, about 60% of ArchEnemy's scattering glitches are a single arch (a train of one event with
 one row: 62% at H1 out of 1426 trains, 60% at L1 out of 603), and about 40% are sets of arches. The two counts are
 not independent: drawn independently, the shares above would give 0.76 x 0.71 = 54% single arches, so glitches with
-harmonics also tend to come in trains. (`ScatteredLightSet`, below, draws them independently.)
+harmonics also tend to come in trains. (v2.4's `ScatteredLight` draws them independently.)
 
 Within the events of more than one arch, with the rows sorted by $f_f$:
 
@@ -202,7 +202,7 @@ template bank, are missing. Udall and Davis's O2 event has at least 8 harmonics 
 O3 noise and v2's arches, at equal strain amplitude $\rho(2f_f)/\rho(f_f)$ is 3.8 (median, 16–84%: 2.8–8.2) and
 $\rho(3f_f)/\rho(2f_f)$ is 1.5. So `harmonic_ratio = 0.2` (the default) gives SNR ratios of about 0.8 and 0.3.
 
-The calibration's `ScatteredLightSet` class draws harmonics with $[0.76, 0.15, 0.06, 0.03]$ and trains with
+The calibration's former `ScatteredLightSet` class drew harmonics with $[0.76, 0.15, 0.06, 0.03]$ and trains with
 $[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3). These numbers are an approximation (section 4.6).
 
 ### 4.4 ArchEnemy's SNR and Gravity Spy's
@@ -265,6 +265,8 @@ its loudest arch's. With ArchEnemy's mix (section 4.3), the median falls only fr
 one arch, but the spread widens (0.56–0.90), so one $r$ per class describes sets poorly; a correction should use each
 glitch's $n_\text{harmonics}$, harmonic SNRs and $n_\text{train}$, which SAGE stores. These numbers are for v2's
 calibration classes, not for gengli's full stacks (section 4.6), and are from the ideal-tile model, not Omicron itself.
+
+*This table predates v2.4 (18.5–37.8 Hz, `harmonic_ratio` 0.2); the calibration now runs v2.4's ScatteredLight and `ScatteredLightArch`.*
 
 ### 4.6 Technical note: physics and ArchEnemy, mixed by design
 
