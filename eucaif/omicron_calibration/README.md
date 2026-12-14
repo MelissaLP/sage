@@ -67,8 +67,8 @@ definition, so the two can be compared glitch by glitch. On `ldas-grid`, after `
 mkdir -p ~/GANs/omicron_v24/logs && cp ~/GANs/omicron_calibration/aligo_O3actual_L1.txt ~/GANs/omicron_v24/
 cd ~/sage/eucaif/omicron_calibration
 
-# 1. frames: 14 classes x 300 (about 66 frames of 1024 s)
-condor_submit run=$HOME/GANs/omicron_v24 per_class=300 config=eucaif/omicron_calibration/sage_v2_calibration.yaml "options=--f-low 10" make_injections.sub
+# 1. frames: 14 classes x 1000 (about 220 frames of 1024 s, 3-4 h)
+condor_submit run=$HOME/GANs/omicron_v24 per_class=1000 disk=40GB config=eucaif/omicron_calibration/sage_v2_calibration.yaml "options=--f-low 10" make_injections.sub
 
 # 2a. Omicron
 bash launch_omicron.sh ~/GANs/omicron_v24
