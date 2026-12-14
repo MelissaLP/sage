@@ -81,17 +81,24 @@ bash launch_sgnax.sh ~/GANs/omicron_v24
 bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_v24; C=eucaif/omicron_calibration/sage_v2_calibration.yaml; python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results_omicron && python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/sgnax/triggers/*.h5" --out-dir $R/results_sgnax'
 ```
 
-All of it in one DAG (frames, then Omicron and sgnax in parallel, then the matching), from `~/sage`: `bash
-eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000`; follow it with `condor_q -dag`.
+All of it in one DAG, split into chunks that run in parallel (each: frames, then Omicron and sgnax; then the matching on
+all), from `~/sage`: `bash eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000 20` (20 chunks of 50 per
+class); follow it with `condor_q -dag`.
 
 ```mermaid
 flowchart TD
-    L["launch_all.sh: checks, placeholders, writes and submits dag/calibration.dag"] --> D
-    D["data: make_injections.sub<br/>14 classes x 1000, about 220 frames of 1024 s<br/>out: injections/frames, injections.csv"]
-    D -- "POST prepare.sh: launch_omicron.sh + launch_sgnax.sh" --> O & S
-    O["omicron: pyomicron's DAG (sub-DAG)<br/>out: omicron/triggers/*/*.h5"]
-    S["sgnax: one job per frame<br/>out: sgnax/triggers/*.h5"]
-    O & S --> M["match: POST match.sh, match_triggers.py per pipeline<br/>out: results_omicron, results_sgnax"]
+    L["launch_all.sh: checks, placeholders, writes and submits dag/calibration.dag"] --> D0 & D1 & DN
+    subgraph C0["chunk_0 (seed 0)"]
+        D0["data_0: make_injections.sub<br/>14 classes x 50, about 15 frames"]
+        D0 -- "POST prepare_0.sh" --> O0["omicron_0: sub-DAG"] & S0["sgnax_0: one job per frame"]
+    end
+    subgraph C1["chunk_1 (seed 1)"]
+        D1["data_1"] -- "POST prepare_1.sh" --> O1["omicron_1"] & S1["sgnax_1"]
+    end
+    subgraph CN["... chunk_19"]
+        DN["data_19"] -- "POST prepare_19.sh" --> ON["omicron_19"] & SN["sgnax_19"]
+    end
+    O0 & S0 & O1 & S1 & ON & SN --> M["match: POST match.sh<br/>merges the chunks' injections.csv, match_triggers.py per pipeline<br/>out: results_omicron, results_sgnax"]
 ```
 
 Injection recovery as in the sgnax paper's Figs. 4-5 (SNR, frequency, found and missed, time residual), one figure
