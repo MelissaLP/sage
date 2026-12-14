@@ -34,6 +34,19 @@ def match(run: str, pattern: str) -> pd.DataFrame:
     return pd.concat([injections[["cls", "optimal_snr"]], nearest["omicron_snr"]], axis=1)
 
 
+def from_matched(path: str) -> pd.DataFrame:
+    """Return match_triggers.py's matched.csv, keeping only triggers within WINDOW of the injection.
+
+    match_triggers.py took the loudest trigger in a wider window (at least half the class's duration). Where that
+    trigger is within WINDOW it is also the loudest within WINDOW; where it is not, a fainter one within WINDOW is
+    missed, so this counts slightly fewer matches than reading the triggers would.
+    """
+    matched = pd.read_csv(path)
+    far = (matched["trigger_time"] - matched["gps"]).abs() > WINDOW
+    matched.loc[far, "omicron_snr"] = np.nan
+    return matched[["cls", "optimal_snr", "omicron_snr"]]
+
+
 def plot(matched: pd.DataFrame, out: str) -> None:
     """Scatter per class on log axes, with y = x and each class's median ratio in the legend."""
     found = matched.dropna(subset=["omicron_snr"])
@@ -64,11 +77,15 @@ def plot(matched: pd.DataFrame, out: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("run", help="the calibration run: injections/injections.csv and the Omicron triggers")
+    parser.add_argument("run", nargs="?", help="the calibration run: injections/injections.csv and the Omicron triggers")
     parser.add_argument("--triggers", default="omicron/triggers/*/*.h5", help="trigger files, relative to run")
+    parser.add_argument("--matched", help="match_triggers.py's matched.csv, when the trigger files are gone")
     parser.add_argument("--out", default="calibration.png")
     args = parser.parse_args()
-    plot(match(os.path.expanduser(args.run), args.triggers), args.out)
+    if args.matched:
+        plot(from_matched(os.path.expanduser(args.matched)), args.out)
+    else:
+        plot(match(os.path.expanduser(args.run), args.triggers), args.out)
 
 
 if __name__ == "__main__":
