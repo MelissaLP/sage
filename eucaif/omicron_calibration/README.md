@@ -81,6 +81,9 @@ bash launch_sgnax.sh ~/GANs/omicron_v24
 bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_v24; C=eucaif/omicron_calibration/sage_v2_calibration.yaml; python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results_omicron && python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/sgnax/triggers/*.h5" --out-dir $R/results_sgnax'
 ```
 
+All of it in one DAG (frames, then Omicron and sgnax in parallel, then the matching), from `~/sage`: `bash
+eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000`; follow it with `condor_q -dag`.
+
 Injection recovery as in the sgnax paper's Figs. 4-5 (SNR, frequency, found and missed, time residual), one figure
 per class: `python eucaif/omicron_calibration/recovery.py $R/results_sgnax/matched.csv --pipeline sgnax
 --out-dir $R/results_sgnax/recovery` (and `--pipeline Omicron` on `results_omicron`).
