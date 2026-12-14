@@ -204,3 +204,17 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 10.6
+
+  ScatteredLightV24:
+    # Calibration only: v2.4's ScatteredLight exactly (../v2/sage_analytic_glitches.yaml), at rate 0
+    generator: scattered_light_arch
+    rate: 0.0
+    fringe_frequency: [12.0, 60.0]
+    timeperiod: [1.8, 3.5]
+    n_harmonics: [0.4, 0.3, 0.2, 0.1]
+    harmonic_ratio: 0.6
+    n_train: [0.71, 0.17, 0.12]
+    partial_train: true
+    snr_range: [5.0, 200.0]
+    snr_index: 2.4
+    duration: 3.6
