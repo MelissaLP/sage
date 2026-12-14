@@ -1,14 +1,15 @@
 #!/bin/bash
 # The whole calibration in one DAG, from ldas-grid, split into chunks that run in parallel. Each chunk is a small run
 # of its own (<run>/chunk_<i>): its frames (make_injections.sub, its own seed and GPS start), then Omicron
-# (launch_omicron.sh, as a sub-DAG) and sgnax (launch_sgnax.sh) on them; once every chunk is done, match_triggers.py
-# for each pipeline on all chunks together. It submits.
+# (launch_omicron.sh, as a sub-DAG) and sgnax (launch_sgnax.sh) on them, then pack_triggers.py packs each pipeline's
+# triggers into one file and removes the rest; once every chunk is done, match_triggers.py for each pipeline on all
+# chunks together. It submits.
 #
 #   bash launch_all.sh <run folder> [per class] [chunks] [config] [disk per chunk]
 #   bash launch_all.sh ~/GANs/omicron_v24 1000 20       # 20 chunks of 50 per class, about 15 frames each
 #
 # The run folder must hold the ASD aligo_O3actual_L1.txt; the sgnax image ~/sgnax.sif must exist (launch_sgnax.sh).
-# out: <run>/chunk_<i>/{injections,omicron,sgnax}; <run>/injections.csv (all chunks), results_omicron, results_sgnax;
+# out: <run>/chunk_<i>/{injections,omicron,sgnax}, omicron_triggers.h5, sgnax_triggers.h5; <run>/injections.csv (all chunks), results_omicron, results_sgnax;
 # the DAG and its logs in <run>/dag.
 set -eo pipefail
 
@@ -42,9 +43,9 @@ first=\$(ls "$RUN"/chunk_*/injections/injections.csv | head -n 1)
 { head -n 1 "\$first"; for csv in "$RUN"/chunk_*/injections/injections.csv; do tail -n +2 "\$csv"; done; } \\
     > "$RUN/injections.csv"
 python eucaif/omicron_calibration/match_triggers.py --config "$CONFIG" "$RUN/injections.csv" \\
-    "$RUN/chunk_*/omicron/triggers/*/*.h5" --out-dir "$RUN/results_omicron"
+    "$RUN/chunk_*/omicron_triggers.h5" --out-dir "$RUN/results_omicron"
 python eucaif/omicron_calibration/match_triggers.py --config "$CONFIG" "$RUN/injections.csv" \\
-    "$RUN/chunk_*/sgnax/triggers/*.h5" --out-dir "$RUN/results_sgnax"
+    "$RUN/chunk_*/sgnax_triggers.h5" --out-dir "$RUN/results_sgnax"
 EOF
 chmod +x "$DAG/match.sh"
 echo "JOB match NOOP" > "$DAG/calibration.dag"
@@ -67,7 +68,18 @@ rm -f "$CHUNK/omicron/condor/omicron_all.dag"
 ln -s "\$(ls "$CHUNK"/omicron/condor/*.dag | grep -v omicron_all.dag | head -n 1)" "$CHUNK/omicron/condor/omicron_all.dag"
 bash "$HERE/launch_sgnax.sh" "$CHUNK"
 EOF
-    chmod +x "$DAG/prepare_$i.sh"
+    # After both searches: one file per pipeline, then pyomicron's per-segment files (ROOT, XML, HDF5, merge/) go
+    cat > "$DAG/pack_$i.sh" <<EOF
+#!/bin/bash
+set -eo pipefail
+source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh
+conda activate igwn
+python "$HERE/pack_triggers.py" "$CHUNK/omicron/triggers/*/*.h5" --out "$CHUNK/omicron_triggers.h5" \\
+    --delete "$CHUNK/omicron/triggers" "$CHUNK/omicron/merge"
+python "$HERE/pack_triggers.py" "$CHUNK/sgnax/triggers/*.h5" --out "$CHUNK/sgnax_triggers.h5" \\
+    --delete "$CHUNK/sgnax/triggers"
+EOF
+    chmod +x "$DAG/prepare_$i.sh" "$DAG/pack_$i.sh"
 
     cat >> "$DAG/calibration.dag" <<EOF
 
@@ -78,8 +90,11 @@ RETRY data_$i 1
 SUBDAG EXTERNAL omicron_$i $CHUNK/omicron/condor/omicron_all.dag DIR $CHUNK/omicron/condor
 JOB sgnax_$i $CHUNK/sgnax/sgnax.sub
 RETRY sgnax_$i 2
+JOB pack_$i NOOP
+SCRIPT POST pack_$i $DAG/pack_$i.sh
 PARENT data_$i CHILD omicron_$i sgnax_$i
-PARENT omicron_$i sgnax_$i CHILD match
+PARENT omicron_$i sgnax_$i CHILD pack_$i
+PARENT pack_$i CHILD match
 EOF
 done
 
