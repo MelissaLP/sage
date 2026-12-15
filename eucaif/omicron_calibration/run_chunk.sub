@@ -1,0 +1,41 @@
+# HTCondor: calibration chunks, each a whole chunk in one job (run_chunk.sh): frames, Omicron, sgnax and packing on
+# the execute node; only <run>/chunk_<seed> comes back (a few MB). From ldas-grid, with <run>/logs and the ASD
+# <run>/aligo_O3actual_L1.txt. Chunk <seed> starts at GPS 1400000000 + seed * 1000000, as launch_all.sh.
+#
+#   condor_submit run=$HOME/GANs/omicron_chunks_test per_class=50 -queue 'seed in (0, 1)' \
+#       ~/sage/eucaif/omicron_calibration/run_chunk.sub
+
+SAGE        = $ENV(HOME)/sage
+HERE        = $(SAGE)/eucaif/omicron_calibration
+config      = $(config:eucaif/omicron_calibration/sage_v2_calibration.yaml)
+gps_expr    = 1400000000 + $(seed) * 1000000
+gps_start   = $INT(gps_expr)
+
+universe            = vanilla
+executable          = $(HERE)/run_chunk.sh
+arguments           = "$(per_class) $(seed) $(gps_start) $Fnx(config) $(SAGE)/sage_cpu.sif $ENV(HOME)/sgnax.sif"
+# conda's activation wants HOME; nothing else is taken from the submit host
+environment         = "HOME=$ENV(HOME)"
+
+initialdir              = $(run)
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(SAGE)/sage, $(HERE)/make_injections.py, $(SAGE)/$(config), aligo_O3actual_L1.txt, \
+                          $(HERE)/run_omicron.py, $(HERE)/omicron_production.ini, $(HERE)/run_sgnax.sh, \
+                          $(HERE)/pack_triggers.py
+transfer_output_files   = chunk_$(seed)
+
+# Omicron's build needs x86-64-v3 (launch_omicron.sh)
+requirements   = (Arch == "X86_64") && (Microarch >= "x86_64-v3")
+output         = logs/chunk_$(seed).out
+error          = logs/chunk_$(seed).err
+log            = logs/chunks.log
+request_cpus   = 1
+# make_injections peaks near 7 GB for 1024 s frames; the test measures Omicron's own peak (MemoryUsage)
+request_memory = 16GB
+# 50 per class: about 15 frames of 134 MB, Omicron's HDF5 and sgnax's files; the images are read in place
+request_disk   = 8GB
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+# no queue line: give the seeds with -queue (above)

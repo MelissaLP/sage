@@ -1,0 +1,84 @@
+"""
+Run Omicron on a folder of frames inside one job (run_chunk.sh), the way omicron-process (pyomicron) would run it as a
+DAG: the same parameter file, written by pyomicron's own code from omicron_production.ini, and the same calls,
+``omicron <start> <end> <parameters> strict``, on the same pieces of each frame. One difference: Omicron writes HDF5
+only (production also writes ROOT and XML), the only format pack_triggers.py reads.
+
+Needs pyomicron and Omicron: the igwn environment.
+
+    python run_omicron.py injections/frames --ini omicron_production.ini --out-dir omicron_out
+"""
+
+import argparse
+import subprocess
+from pathlib import Path
+
+from omicron.data import write_cache
+from omicron.parameters import OmicronParameters
+
+MAX_CHUNKS_PER_JOB = 4  # omicron-process's default --max-chunks-per-job, which launch_omicron.sh kept
+
+
+def frame_segment(frame: Path) -> tuple:
+    """Return a frame's GPS [start, end) from its name, ``<obs>-<type>-<gps>-<duration>.gwf``."""
+    _, _, gps, duration = frame.stem.split("-")
+    return int(gps), int(gps) + int(duration)
+
+
+def write_parameters(ini: Path, section: str, cache: Path, out_dir: Path, path: Path) -> OmicronParameters:
+    """Write Omicron's parameter file as omicron-process does, and return it.
+
+    Parameters
+    ----------
+    ini : Path
+        pyomicron's configuration (omicron_production.ini).
+    section : str
+        Its channel group, e.g. "GW".
+    cache : Path
+        The frame cache.
+    out_dir : Path
+        Where Omicron writes its triggers (it adds a folder per channel).
+    path : Path
+        The parameter file to write.
+    """
+    # version=None: pyomicron asks the omicron on PATH (omicron version), as omicron-process does
+    parameters = OmicronParameters.from_channel_list_config(str(ini), section, version=None)
+    parameters.validate()
+    parameters.set("OUTPUT", "DIRECTORY", str(out_dir))
+    parameters.set("OUTPUT", "FORMAT", "hdf5")
+    parameters.set("DATA", "FFL", str(cache))
+    with open(path, "w") as file:
+        parameters.write(file)
+    return parameters
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("frames", type=Path, help="folder of .gwf frames")
+    parser.add_argument("--ini", type=Path, required=True)
+    parser.add_argument("--section", default="GW")
+    parser.add_argument("--out-dir", type=Path, required=True)
+    args = parser.parse_args()
+
+    frames = sorted(path.resolve() for path in args.frames.glob("*.gwf"))
+    if not frames:
+        raise FileNotFoundError(f"no frames in {args.frames}")
+    out_dir = args.out_dir.resolve()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    cache = out_dir / "frames.lcf"
+    write_cache([str(frame) for frame in frames], cache)
+    parameter_file = out_dir / "parameters.txt"
+    parameters = write_parameters(args.ini, args.section, cache, out_dir, parameter_file)
+
+    # make_injections.py leaves a gap between frames, so each frame is a data segment of its own, as in
+    # omicron-process, which then splits it into jobs of at most MAX_CHUNKS_PER_JOB chunks
+    for frame in frames:
+        start, end = frame_segment(frame)
+        for piece in parameters.distribute_segment(start, end, nperjob=MAX_CHUNKS_PER_JOB):
+            command = ["omicron", str(piece[0]), str(piece[1]), str(parameter_file), "strict"]
+            print(" ".join(command), flush=True)
+            subprocess.run(command, check=True)
+
+
+if __name__ == "__main__":
+    main()
