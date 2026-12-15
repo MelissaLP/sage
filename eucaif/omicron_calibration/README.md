@@ -423,7 +423,7 @@ The simple model of Section 4.1 explains every class to within 0.03. Run 2 repea
 
 Run 2 (Section 2) measures, on the same frames: $r$ for every v2.4 class with Omicron and with sgnax, the two
 pipelines against each other glitch by glitch, and $r$ against the number of arches. Tests with 5 per class ran the
-frames and both searches at Livingston; the chunked DAG is being tested. Results: *to add.*
+frames and both searches at Livingston; the full run is one job per chunk (Section 12.3). Results: *to add.*
 
 ## 7. The correction
 
@@ -665,30 +665,34 @@ bash launch_sgnax.sh ~/GANs/omicron_v24
 bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_v24; C=eucaif/omicron_calibration/sage_v2_calibration.yaml; python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results_omicron && python eucaif/omicron_calibration/match_triggers.py --config $C $R/injections/injections.csv "$R/sgnax/triggers/*.h5" --out-dir $R/results_sgnax'
 ```
 
-All of it in one DAG, split into chunks that run in parallel (each: frames, then Omicron and sgnax; then the matching on
-all), from `~/sage`: `bash eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000 20` (20 chunks of 50 per
-class); follow it with `condor_q -dag`.
+All of it in one DAG, split into chunks that run in parallel, from `~/sage`:
+`bash eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24 1000 20` (20 chunks of 50 per class); follow it with
+`condor_q -dag`. Each chunk is one job (`run_chunk.sub`) that does everything on the execute node's disk: the frames
+(`make_injections.py`, SAGE's image), Omicron (`run_omicron.py`, igwn environment), sgnax (`run_sgnax.sh`, its image),
+and `pack_triggers.py`, one file per pipeline. Only `chunk_<i>/` comes back: `injections.csv`, `segments.txt`, Omicron's
+`parameters.txt` and the two packed trigger files, about 0.6 MB, where the frames and the raw trigger files of the
+earlier DAG (sub-DAGs, packing on the submit host) filled about 2 GB per chunk of the home folder.
 
-Reproducibility: once a chunk's triggers are packed (one file per pipeline), its frames are removed. Chunk $i$ is
-`make_injections.py --per-class <per class / chunks> --f-low 10 --seed i --gps-start 1400000000 + i x 1000000`, with
-the noise of frame $k$ seeded by `seed x 100003 + k`, so the same SAGE commit and image (sage_cpu.sif) remake it; `run_info.txt` in the
-run folder records the commit and every chunk's seed and GPS start, and `injections.csv` every glitch's parameters.
+`run_omicron.py` runs Omicron as `omicron-process` (pyomicron) does, without its DAG: pyomicron's own parameter file
+from `omicron_production.ini`, and the same calls, `omicron <start> <end> <parameters> strict`, on the same pieces of
+each frame (1400000000-1400000604 and 1400000600-1400001024 for chunk 0's first frame, as in pyomicron's DAG). Omicron
+writes HDF5 only. A test chunk (50 per class, 14 frames) took 13-20 min: frames, then Omicron 851 s and sgnax 378 s,
+with a peak of 4.9 GB of memory and 1.7 GB of disk.
+
+Reproducibility: the frames are not kept. Chunk $i$ is `make_injections.py --per-class <per class / chunks> --f-low 10
+--seed i --gps-start 1400000000 + i x 1000000`, with the noise of frame $k$ seeded by `seed x 100003 + k`, so the same
+SAGE commit and image (sage_cpu.sif) remake it; `run_info.txt` in the run folder records the commit and every chunk's
+seed and GPS start, and `injections.csv` every glitch's parameters.
 
 ```mermaid
 flowchart TD
-    L["launch_all.sh: checks, placeholders, writes and submits dag/calibration.dag"] --> D0 & D1 & DN
-    subgraph C0["chunk_0 (seed 0)"]
-        D0["data_0: make_injections.sub<br/>14 classes x 50, about 15 frames"]
-        D0 -- "POST prepare_0.sh" --> O0["omicron_0: sub-DAG"] & S0["sgnax_0: one job per frame"]
-        O0 & S0 --> P0["pack_0: POST pack_triggers.py<br/>one file per pipeline, removes the rest and the frames"]
+    L["launch_all.sh: checks, run_info.txt, writes and submits dag/calibration.dag"] --> C0 & C1 & CN
+    subgraph N0["chunk_0: one job on an execute node (run_chunk.sub, seed 0)"]
+        C0["make_injections.py: 14 classes x 50, 14 frames"] --> O0["run_omicron.py: Omicron"] --> S0["run_sgnax.sh: sgnax, frame by frame"] --> P0["pack_triggers.py<br/>returns chunk_0/: injections.csv, omicron_triggers.h5, sgnax_triggers.h5"]
     end
-    subgraph C1["chunk_1 (seed 1)"]
-        D1["data_1"] -- "POST prepare_1.sh" --> O1["omicron_1"] & S1["sgnax_1"] --> P1["pack_1"]
-    end
-    subgraph CN["... chunk_19"]
-        DN["data_19"] -- "POST prepare_19.sh" --> ON["omicron_19"] & SN["sgnax_19"] --> PN["pack_19"]
-    end
-    P0 & P1 & PN --> M["match: POST match.sh<br/>merges the chunks' injections.csv, match_triggers.py per pipeline<br/>out: results_omicron, results_sgnax"]
+    C1["chunk_1 (seed 1)"]
+    CN["... chunk_19 (seed 19)"]
+    P0 & C1 & CN --> M["match: POST match.sh<br/>merges the chunks' injections.csv, match_triggers.py per pipeline<br/>out: results_omicron, results_sgnax"]
 ```
 
 Injection recovery as in the sgnax paper's Figs. 4-5 (SNR, frequency, found and missed, time residual), one figure

@@ -3,8 +3,8 @@ Pack many trigger files (Omicron's per-segment HDF5 files, or sgnax's per-frame 
 single 'triggers' table, every column kept, which match_triggers.py reads as an Omicron file. With ``--delete``, the
 given folders are then removed, only if the packed file holds as many triggers as the files it was made from.
 
-launch_all.sh runs it after each chunk's searches: pyomicron's --skip-rm leaves dozens of files per frame (ROOT, XML
-and HDF5 per Omicron segment), and only the HDF5 triggers are used.
+run_chunk.sh runs it at the end of each chunk: Omicron writes one HDF5 file per 60 s segment (17 per frame) and sgnax
+one per frame. With pyomicron's DAG (--skip-rm), Omicron also left ROOT and XML files, which are not read.
 
 Usage:
 

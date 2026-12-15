@@ -2,8 +2,9 @@
 # the execute node; only <run>/chunk_<seed> comes back (a few MB). From ldas-grid, with <run>/logs and the ASD
 # <run>/aligo_O3actual_L1.txt. Chunk <seed> starts at GPS 1400000000 + seed * 1000000, as launch_all.sh.
 #
-#   condor_submit run=$HOME/GANs/omicron_chunks_test per_class=50 -queue 'seed in (0, 1)' \
-#       ~/sage/eucaif/omicron_calibration/run_chunk.sub
+#   for s in 0 1; do condor_submit run=$PWD per_class=50 seed=$s ~/sage/eucaif/omicron_calibration/run_chunk.sub; done
+#
+# launch_all.sh runs it as one DAG node per chunk (VARS run, per_class, seed, config).
 
 SAGE        = $ENV(HOME)/sage
 HERE        = $(SAGE)/eucaif/omicron_calibration
@@ -31,11 +32,10 @@ output         = logs/chunk_$(seed).out
 error          = logs/chunk_$(seed).err
 log            = logs/chunks.log
 request_cpus   = 1
-# make_injections peaks near 7 GB for 1024 s frames; the test measures Omicron's own peak (MemoryUsage)
-request_memory = 16GB
-# 50 per class: about 15 frames of 134 MB, Omicron's HDF5 and sgnax's files; the images are read in place
-request_disk   = 8GB
+# the test (50 per class, 14 frames of 1024 s) peaked at 4.4-4.9 GB and used 1.7 GB of disk; the images are read in place
+request_memory = 8GB
+request_disk   = 4GB
 
 accounting_group      = ligo.dev.o4.detchar.transient.omicron
 accounting_group_user = melissa.lopez
-# no queue line: give the seeds with -queue (above)
+queue
