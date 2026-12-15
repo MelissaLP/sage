@@ -1,5 +1,5 @@
 """
-Show, class by class, how match_triggers.py fits Omicron's SNR (Omicron_calibration.md, "The fits, step by step").
+Show, class by class, how match_triggers.py fits Omicron's SNR (README.md, Section 5).
 
 Three panels per class, from the same found glitches:
   1. every glitch: Omicron's SNR rho_hat against the optimal SNR rho, in log-log, with the two fits (the class's r,
@@ -33,7 +33,7 @@ from plot_fits import BLUE, GRID, INK, MUTED, ORANGE, R_FROM, class_r, panel
 
 THRESHOLD = 5.0  # Omicron's SNR threshold (omicron_production.ini)
 N_TILES = 12  # tiles that see the glitch in the toy: the best one and its neighbours
-P_NOISE = 0.25  # chance that a noise trigger falls in the matching window (Omicron_calibration.md, noise column)
+P_NOISE = 0.25  # chance that a noise trigger falls in the matching window (README.md, Section 5, step 5)
 NOISE_SCALE = 1.5  # noise triggers' SNR above the threshold: exponential with this mean (a guess, toy only)
 
 

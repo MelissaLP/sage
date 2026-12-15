@@ -7,7 +7,7 @@ blue, the second in orange.
 For glitch i, rho_i is the optimal SNR it was injected at, rho_hat_i the SNR of the loudest trigger within the
 matching window, f_i the generator's frequency (below) and f_hat_i the trigger's. Six panels:
   (a) rho_hat against rho, log-log: the identity, rho +- sqrt(rho) (the spread of a matched filter's SNR, whose
-      noise has unit variance per quadrature), the class's r rho (Omicron_calibration.md, step 3) and the threshold;
+      noise has unit variance per quadrature), the class's r rho (README.md, Section 5, step 3) and the threshold;
   (b) f_hat against f, with +-20 % bands;
   (c) the (rho, f) plane: found glitches (dots), and those missed although rho is above the threshold (crosses), with
       the line rho = threshold; as in the paper, glitches with rho below the threshold are left out. Near the line,

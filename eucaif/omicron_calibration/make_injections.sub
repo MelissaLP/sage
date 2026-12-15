@@ -3,7 +3,7 @@
 #
 #   condor_submit run=$HOME/GANs/omicron_calibration per_class=300 make_injections.sub
 #
-# The check of a correction (OMICRON_SNR.md): another config, relative to SAGE's repository, and options:
+# The check of a correction (README.md, Section 9.1): another config, relative to SAGE's repository, and options:
 #   condor_submit run=$HOME/GANs/omicron_check per_class=300 config=eucaif/omicron_calibration/sage_dense_omicron.yaml \
 #       "options=--f-low 10 --omicron-target" make_injections.sub
 #

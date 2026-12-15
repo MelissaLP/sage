@@ -1,6 +1,590 @@
-# Omicron SNR against SAGE's optimal SNR
+# Calibrating SAGE's glitch SNR against Omicron and sgnax
 
-## Noise spectrum
+**Status, 15 December 2026.**
+
+- **Done:** the theory and the ideal-tile model; one Omicron run on Gaussian noise (300 glitches per class); the
+  corrections it gives, in SAGE as the opt-in `omicron_ratio`; the model's predictions for eucaif v2.4's classes.
+- **Running:** the calibration of eucaif v2.4 with Omicron and sgnax on the same frames (14 classes × 1000, Section 12).
+- **To do:** the check of the corrections, and the same calibration in real detector noise.
+
+**In short.** A glitch catalogue's SNR is Omicron's, the SNR of its loudest tile, $\hat\rho$. SAGE injects glitches
+at an optimal SNR $\rho$. For a loud glitch $\hat\rho = r\rho$, with $r \le 1$ fixed by the glitch's shape. Measured
+with Omicron on SAGE's glitches, $r$ goes from 0.95 (sine-Gaussian) to 0.81 (Blip), 0.64 (scattered-light arch) and
+0.51 (white-noise burst). Taking a catalogue's SNRs as optimal SNRs, as SAGE and GWForge do, makes simulated glitches
+5–50% fainter than the real glitches behind the same numbers.
+
+## 1. Why this matters
+
+**Where SAGE's glitch SNRs come from.** SAGE's glitch populations take their rates and SNR distributions from Gravity
+Spy (O3a), and Gravity Spy's SNR is Omicron's. SAGE, like GWForge, draws a glitch's SNR from that distribution and
+injects it as an *optimal* SNR, the SNR a perfect matched filter would give. Omicron reports less (Section 3). So
+the same number means a louder glitch in the catalogue than in the simulation, and how much louder depends on the
+class.
+
+**Why it matters for mock data challenges (MDCs).** An MDC injects simulated signals, and here glitches, into
+detector-like data, to test analyses whose answer we know. Its glitches are only useful if they are as loud, class
+by class, as the real ones the analyses will meet. Too faint, and every test is easier than reality:
+
+- **Searches:** fewer and fainter glitches in the background, so the false-alarm rates measured on the MDC are too
+  optimistic.
+- **Glitch subtraction** (trencadis, DeepExtractor): residuals measured on faint glitches understate what is left of
+  loud real ones. ScatteredLight and WhiteNoiseBurst, the classes with the lowest $r$, are those that trencadis
+  extracts worst.
+- **Classifiers and generative models** (gengli, Gravity Spy-like) trained on simulations would see another loudness
+  distribution than the one they are applied to.
+- **Comparing with a catalogue:** a simulated population can only be compared with Gravity Spy's on Omicron's scale.
+
+The fix is a number per class (or per glitch): inject at $\rho = \hat\rho/r$, with $\hat\rho$ drawn from the
+catalogue (Section 7).
+
+**Evidence from real glitches.** Two independent fits to real O3 glitches give an optimal-like SNR to compare with
+Gravity Spy's (`sage/data/noise/ANALYTIC_GLITCHES.md`):
+
+- **Antiglitch** matched-filters each glitch with its fitted model. For 3874 glitches, Gravity Spy's SNR over
+  Antiglitch's (both above 12) has median 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for
+  Tomte: close to the $r$ we measure on SAGE's glitches (Blip 0.81, KoiFish 0.86, Tomte 0.92).
+- **ArchEnemy** matched-filters scattered-light arches. Gravity Spy's SNR over ArchEnemy's is 0.96 for single arches
+  and 0.85 for several harmonics added in quadrature: upper bounds on $r$, since ArchEnemy misses what lies outside its
+  templates.
+
+**Why sgnax too.** Omicron is not expected to run past IR1. Its successor, sgnax, computes the same tiles and the same
+SNR (Section 8). Calibrating both on the same frames tells whether a catalogue made with sgnax will be on the same
+scale, glitch by glitch.
+
+## 2. The data
+
+**Run 1 (December 2026), Gaussian noise, Omicron only.** The 8 classes of the glitch-frame population
+(`eucaif/glitch_frames/sage_analytic_glitches_dense.yaml` at SAGE commit `5e78c54`, untagged): Blip, Tomte and
+KoiFish (Antiglitch), ScatteredLight (one ArchEnemy arch, fringe frequency 20–80 Hz), Ringdown, GaussianBlip,
+WhiteNoiseBurst and SineGaussian. 300 per class, optimal SNR log-uniform on 5–200, injected as strain (as since
+`eucaif-dataset-v2.3`) into Gaussian noise coloured by L1's O3 spectrum (LIGO-T2000012), **without** a low-frequency
+cut. Frames of 1024 s at 16384 Hz, one injection every 16 s, channel `L1:SAGE-INJ_STRAIN`.
+
+**Run 2 (running), eucaif v2.4, Omicron and sgnax.** The data tag is `eucaif-dataset-v2.4`. EuCAIF v2 is SAGE's
+benchmark dataset: 4 s windows (a 2 s frame and 1 s each side) of H1 and L1 noise, half with a BBH signal, with
+glitches drawn from Gravity Spy O3a's rates and SNR distributions, and the whitened glitches stored as targets.
+v2.4 uses the measured O3 noise of H1 and L1 (LIGO-T2000012, zero below 10 Hz); whitening, glitch cut and
+Q-transforms from 10 Hz; and ScatteredLight as the full stack of harmonics from the fundamental (12–60 Hz) with
+trains of arches (`eucaif/v2/README.md`). The calibration injects v2.4's 8 classes exactly
+(`sage_v2_calibration.yaml`; `tests/test_eucaif_v2.py` checks they are still v2's), plus 6 calibration-only classes:
+SineGaussian (the reference, itself a tile) and ScatteredLight with a fixed number of arches (one arch, 2 or 3
+harmonics, trains of 2 or 3), to measure how $r$ falls with the number of arches. L1's O3 noise, glitches cut at
+10 Hz before their SNR is set, as v2.4 does. 1000 per class, in 20 chunks with their own seeds (Section 12).
+
+## 3. What Omicron measures
+
+We follow the notation of the Omicron paper (Robinet et al. 2020, SoftwareX 12, 100620, Section 2):
+
+- $x^\text{wh}(t)$ is the whitened data. For pure noise its power spectral density is 2 at every frequency.
+- A tile is a time $\tau$, a frequency $\phi$ and a quality factor $Q$. Its coefficient is the Q-transform
+  (their Eq. 1)
+  $$X^\text{wh}(\tau,\phi,Q) = \int x^\text{wh}(t)  w(t-\tau,\phi,Q)  e^{-2i\pi\phi t}  dt ,$$
+  with a window $w$ of duration $\sigma_t = Q/(\sqrt{8} \pi\phi)$. The paper calls $w$ Gaussian. gwpy's
+  Q-transform and the Q-pipeline that Omicron's tiling follows (Chatterji 2005) use a bisquare window in frequency
+  instead, and so does `tile_ratio.py`; the two shapes differ a little.
+- The SNR of a tile (their Eq. 2) is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, and 0 if $|X^\text{wh}|^2 < 2$. A trigger
+  takes the $\hat\rho$ of its loudest tile.
+
+Our own symbols: $h$ is the whitened glitch, $\rho$ its optimal SNR (what SAGE sets), and $X_h$ the coefficient of
+the glitch alone. In this normalisation the noise's coefficient is $X_n = n_1 + i n_2$, with $n_1$ and $n_2$
+independent and of variance 1 (so $\langle|X_n|^2\rangle = 2$, which Eq. 2 subtracts). The real and imaginary parts of
+$w e^{-2i\pi\phi t}$ are then two orthogonal templates of unit norm, and $|X_h|$ is the length of the projection of
+$h$ on their plane. On average over the noise, $\hat\rho^2 = |X_h|^2$ in each tile, so for a loud glitch, whose
+loudest tile is the one that best matches it,
+
+$$\hat\rho = r \rho, \qquad r = \max_{\tau, \phi, Q} \frac{|X_h(\tau,\phi,Q)|}{\rho} \le 1 .$$
+
+- **The bound** is Bessel's inequality: a projection can't be longer than the vector.
+- **$r$ depends on the glitch's shape, not on its SNR.** It is 1 only for a glitch identical to a tile.
+- **For a sine-Gaussian, $r \ge \sqrt{0.8} = 0.89$:** Omicron's tile spacing (`mismatch-max = 0.2`) allows a loss of up to
+  20% of the energy, if the glitch's $Q$ and frequency are in its range.
+- **Omicron only sees what is above 10 Hz** (`frequency-range = 10 8192`). An optimal SNR that also counts energy
+  below 10 Hz lowers $r$ further (GaussianBlip, Section 6.2).
+- **With noise it is approximate:** noise changes each tile's $\hat\rho$, and Omicron keeps the loudest, so faint
+  glitches come out louder (Section 5, step 4).
+
+**Why noise gives 2, and what Eq. 2 does with it.** The 2 is the mean of $|X^\text{wh}|^2$, not an SNR. Write the
+coefficient as its two quadratures,
+
+$$X^\text{wh} = \int x^\text{wh}(t)  w(t-\tau)\cos(2\pi\phi t)  dt - i\int x^\text{wh}(t)  w(t-\tau)\sin(2\pi\phi t)  dt
+= n_1 + i n_2 .$$
+
+The cosine and sine windows are two templates. They are orthogonal, because over the window's many cycles their
+product averages to 0, and they have the same norm. Omicron normalises the window so that whitened Gaussian noise gives
+each projection unit variance (the paper's "PSD 2" is this in the frequency domain). So $n_1$ and $n_2$ are independent
+Gaussians of mean 0 and variance 1, and
+
+$$\langle|X^\text{wh}|^2\rangle = \langle n_1^2\rangle + \langle n_2^2\rangle = 2 ,$$
+
+a $\chi^2$ with 2 degrees of freedom, one per quadrature. With a glitch, $X^\text{wh} = X_h + n_1 + i n_2$ and the cross
+terms average to 0, so $\langle|X^\text{wh}|^2\rangle = |X_h|^2 + 2$. Subtracting 2 then gives an unbiased estimate of
+$|X_h|^2$. This is the matched filter's $\langle(s,h)^2\rangle = \rho^2 + 1$ for one real template, with two
+quadratures here.
+
+*Unbiased* means right on average: a quantity $\hat\theta$ computed from noisy data estimates $\theta$ without bias if
+its mean over noise realisations is $\theta$, $\langle\hat\theta\rangle = \theta$; the bias is
+$\langle\hat\theta\rangle - \theta$. $|X^\text{wh}|^2$ alone has bias $+2$, and $|X^\text{wh}|^2 - 2$ has none. Two caveats:
+$\hat\rho$ itself is not unbiased, because the mean of a square root is below the square root of the mean
+($\langle\hat\rho\rangle < \sqrt{\langle\hat\rho^2\rangle}$, Jensen's inequality); and the cut at 0 adds a small positive
+bias where $|X_h|^2$ is near 2 (below).
+
+For noise alone, a $\chi^2$ with 2 degrees of freedom is an exponential of mean 2: $P(|X^\text{wh}|^2 > x) = e^{-x/2}$.
+Then:
+
+- **Most tiles give $\hat\rho = 0$:** $|X^\text{wh}|^2 < 2$ with probability $1 - e^{-1} = 0.63$.
+- **The −2 is exact only for loud glitches:** with the cut at 0, noise alone gives $\langle\hat\rho^2\rangle = 2e^{-1} = 0.74$, not 0.
+- **A noise trigger is rare in one tile but common per second:** $\hat\rho \ge 5$ needs $|X^\text{wh}|^2 \ge 27$, with
+  probability $e^{-13.5} = 1.4\times10^{-6}$. Omicron tests millions of tiles per second of data, hence the 0.33 noise
+  triggers per second of Section 5, step 5.
+
+## 4. The model: r of one ideal tile
+
+`eucaif/omicron_calibration/tile_ratio.py` computes, for each simulated glitch, the largest $|X_h|/\rho$ any tile
+can reach. It assumes no noise and tiles placed anywhere (not on Omicron's grid).
+
+**The whitened glitch.** SAGE makes the glitch $\tilde g(f)$ in strain, keeps only frequencies above $f_\text{low}$
+if asked (`apply(..., f_low=...)`), and scales it so that its optimal SNR is
+
+$$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde g(f)|^2}{S_n(f)}  df ,$$
+
+with $S_n$ the one-sided noise power spectral density. Whitening divides by $\sqrt{S_n}$: in the units where the
+whitened noise has unit variance per sample, the whitened glitch $h[n]$, $n = 0, \dots, N-1$, has
+$\lVert h\rVert^2 = \sum_n h[n]^2 = \rho^2$. As $r$ is a ratio we set $\rho = 1$: $h$ has unit norm.
+
+**One tile, in the frequency domain.** Let $H_k$ be the discrete Fourier transform of $h$ at frequency
+$f_k = k f_s/N$. A tile of frequency $\phi$, quality factor $Q$ and time $\tau$ is the complex series $g$ whose
+transform is
+
+$$G_k = W(f_k)  e^{-2\pi i f_k \tau}  \text{for } f_k > 0, \qquad G_k = 0  \text{otherwise},$$
+
+with the bisquare window $W(f) = (1-((f-\phi)/\Delta f)^2)^2$ for $|f-\phi| < \Delta f = \phi\sqrt{11}/Q$, and 0
+outside. Its real and imaginary parts, $g = u + i v$, are the two quadratures.
+
+**Why $u$ and $v$ are orthogonal and of equal norm.** Parseval's theorem for the DFT is
+$\sum_n a[n]  b^*[n] = \frac{1}{N}\sum_k A_k B_k^*$. The transform of $g^*$ is $G^*_{-k}$, so
+$\sum_n g[n]^2 = \frac{1}{N}\sum_k G_k G_{-k}$, which is 0 because $G$ has no negative frequencies. Expanding,
+$\sum_n g^2 = \lVert u\rVert^2 - \lVert v\rVert^2 + 2i\langle u, v\rangle = 0$: the two quadratures have the same norm
+and are orthogonal. Each has half the norm of $g$:
+
+$$\lVert u\rVert^2 = \lVert v\rVert^2 = \tfrac{1}{2}\lVert g\rVert^2 = \frac{1}{2N}\sum_k W(f_k)^2 .$$
+
+**The tile's coefficient.** With $u$ and $v$ scaled to unit norm, the glitch's coefficient is
+$|X_h|^2 = \langle h, u\rangle^2 + \langle h, v\rangle^2 = |\langle h, g\rangle|^2 / \lVert u\rVert^2$, and Parseval
+again gives
+
+$$|X_h(\tau,\phi,Q)| = \sqrt{\frac{2}{N\sum_k W(f_k)^2}} \Big|\sum_{k} W(f_k)  H_k  e^{2\pi i f_k \tau}\Big| .$$
+
+The sum over $k$ is an inverse FFT, so one FFT gives every $\tau$ on the sample grid at once. In this normalisation
+the noise's coefficient has unit variance in each quadrature, as in Omicron's Eq. 2 (Section 3).
+
+**The scan.** $Q$ takes 24 log-spaced values in 3.32–150 (Omicron's `q-range`), $\phi$ goes from 10 Hz in steps of
+1% until the window reaches Nyquist, and $\tau$ takes every sample. Then
+
+$$r_\text{model} = \max_{\tau, \phi, Q} |X_h(\tau,\phi,Q)| \le 1 .$$
+
+- **Exact:** the bound (Bessel), and $r_\text{model} = 1$ for a glitch identical to a tile.
+- **An upper bound of Omicron's r without noise:** the scan is much finer than Omicron's tiles (Section 3), so
+  Omicron's $r$ lies between $\sqrt{0.8} r_\text{model} = 0.89 r_\text{model}$ and $r_\text{model}$.
+- **Not modelled:** noise, Omicron's own spectrum estimate and its clustering of tiles into triggers.
+- **Checks:** a series that is itself a tile gives 1.0000; white noise of unit norm gives 0.04.
+
+Each glitch is computed twice, with the same random parameters: without a low-frequency cut, as the calibration run
+made them, and with $f_\text{low} = 10$ Hz, as SAGE's datasets do (`glitch_f_low: 10`).
+
+### 4.1 Sets of arches
+
+Scattered light often makes several arches at once: harmonics stacked in frequency, or trains one period apart in
+time. Split a glitch into $M$ parts $h = \sum_j h_j$ that fall in separate tiles, with optimal SNRs $\rho_j$.
+
+- **Assumption:** the parts barely overlap in time or frequency, so they are orthogonal and $\rho^2 = \sum_j \rho_j^2$.
+- **Omicron reports one tile,** which can match at most one part, with that part's own single-arch ratio $r_1$.
+
+Then
+
+$$r = \frac{\hat\rho}{\rho} \approx r_1 \frac{\max_j \rho_j}{\sqrt{\sum_j \rho_j^2}} .$$
+
+For a train of $M$ equal arches this is $r_1/\sqrt M$. For harmonics whose SNRs are $s_k$ times the lowest one's it is
+$r_1/\sqrt{1 + s_2^2 + s_3^2 + \dots}$. So one $r$ per class describes a mix of single arches and sets poorly; a
+correction can instead use each glitch's `n_harmonics`, `harmonic_ratio` and `n_train`, which SAGE stores. Run 2
+measures $r$ for one arch, 2 and 3 harmonics, and trains of 2 and 3, to test this with Omicron itself (Section 6.5).
+
+## 5. The measurement and the fits, step by step
+
+| | |
+|---|---|
+| Glitches | 8 classes of `sage_analytic_glitches_dense.yaml`, 300 each (2400), optimal SNR log-uniform in 5–200 |
+| Noise | Gaussian, with L1's O3 spectrum (LIGO-T2000012), frames of 1024 s at 16384 Hz, an injection every 16 s |
+| Omicron | L1's production settings (`omicron_production.ini`), SNR threshold 5 |
+| Matching | the loudest trigger within half the class's duration of the glitch (at least 0.25 s) |
+
+Omicron made 15 553 triggers. A first look with 10 glitches per class (865 triggers) agreed with what follows.
+
+What `match_triggers.py` computes for one class, with glitches $i = 1, \dots, N$. `fit_steps.py` draws the steps
+for each class. The figure shows them on a **simulated** toy class whose true ratio is $r = 0.8$ at every SNR: Omicron's
+estimator (Eq. 2) on 12 noisy tiles per glitch, the threshold, and noise triggers (details in the script). So we know
+what the fits should give. To draw the real classes, run it on `matched.csv` (Section 12, step 6).
+
+![The fit's steps on a simulated class](../../docs/_static/omicron_snr/fit_steps_simulated.png)
+
+**1. One ratio per glitch.** Glitch $i$ is injected at optimal SNR $\rho_i$. If Omicron finds it (step 5), it
+reports $\hat\rho_i$, and we keep
+
+$$q_i = \frac{\hat\rho_i}{\rho_i} .$$
+
+Panel 1 shows $\hat\rho_i$ against $\rho_i$. Without noise, every point would lie on the line $\hat\rho = r\rho$.
+
+**2. Medians per bin.** The glitches are grouped by $\rho_i$ into the bins 5–8, 8–12, 12–20, 20–40, 40–80 and
+80–200. In each bin we take the median of the $q_i$ and its 16th and 84th percentiles; for a Gaussian these are
+$\mu\pm\sigma$ (panel 2, blue). We use the median, not the mean, because a few glitches are matched to a noise trigger
+(step 5) and get any $q_i$: adding such outliers moves the median little, and the mean as much as they like.
+
+**3. The class's $r$.** Above $\rho = 12$ the medians don't change with $\rho$, as expected for $r$ fixed by the
+shape. So $r$ is the plain mean of the four medians $m_k$ of the bins from 12 to 200,
+
+$$r = \frac{1}{4}\sum_{k=1}^{4} m_k ,$$
+
+the black line of panels 1 and 2. In the toy it gives back 0.80. It is the bold column of the Results table and the input of
+`fit_corrections.py`.
+
+**4. The power law.** As a second description we fit $\hat\rho = a \rho^{ b}$ to all found glitches. Taking logs,
+$y_i = \ln\hat\rho_i$ and $x_i = \ln\rho_i$, it is the straight line $y = \ln a + b x$, and least squares minimises
+
+$$S(a, b) = \sum_i \left(y_i - \ln a - b x_i\right)^2 .$$
+
+Setting $\partial S/\partial \ln a = 0$ and $\partial S/\partial b = 0$ gives
+
+$$b = \frac{\sum_i (x_i-\bar x)(y_i-\bar y)}{\sum_i (x_i-\bar x)^2}, \qquad \ln a = \bar y - b \bar x ,$$
+
+with $\bar x$ and $\bar y$ the means (`np.polyfit(x, y, 1)`). Dividing by $\rho$, the ratio the law predicts is
+
+$$q(\rho) = a \rho^{ b-1} ,$$
+
+the orange curve. It is constant only if $b = 1$, and then $a = r$. In the toy the fit gives $a = 0.90$ and $b = 0.97$,
+although the true ratio is 0.80 at every SNR. If $b < 1$ the predicted ratio keeps falling: In the real data (Section 6.1), GaussianBlip's
+$1.01 \rho^{-0.09}$ gives $1.01 \times 200^{-0.09} = 0.63$ at $\rho = 200$, where the median is 0.89. That is why
+we use $r$.
+
+**Why $b < 1$: the faint glitches we find are the ones noise lifted.** In one tile, noise doesn't raise $\hat\rho$
+on average. With $X^\text{wh} = X_h + n_1 + i n_2$,
+
+$$\langle |X^\text{wh}|^2 \rangle = |X_h|^2 + 2 \quad\Rightarrow\quad \langle \hat\rho^2 \rangle = |X_h|^2 ,$$
+
+exact except where Eq. 2 sets $\hat\rho$ to 0, that is when $|X^\text{wh}|^2 < 2$. Three selections lift the faint
+glitches instead:
+
+- **The loudest tile:** Omicron keeps the loudest of the tiles that see the glitch, each with its own noise. On
+  average, the maximum of several noisy values is above the largest of their means.
+- **The threshold:** only triggers with $\hat\rho \ge 5$ exist. At $\rho = 6$ and $r = 0.8$, $r\rho = 4.8$, so a
+  glitch is found only if noise pushed it up. The ones found have $q > r$ (about 0.9 in the toy's first bin), and the
+  others are missing (panel 3).
+- **Noise triggers:** a noise trigger louder than the glitch takes its place (step 5).
+
+For loud glitches all three are small, because noise moves $\hat\rho$ by about 1 out of $r\rho$. So only the faint
+points are lifted, and the straight line through all of them in log-log tilts: $b < 1$ and $a > r$ (compare the
+power-law and $r$ columns in Section 6.1).
+
+**5. Matching and the noise column.** A glitch at time $t_i$ is matched to the loudest trigger within $\pm\Delta t$
+of it, with $\Delta t$ half the class's duration (at least 0.25 s). Noise triggers arrive at random, about
+$\lambda = 0.33$ per second (15 553 in about 46 000 s). For a Poisson process the chance of none in a window of length
+$2\Delta t$ is $e^{-2\lambda\Delta t}$, so a window holds a noise trigger with probability
+
+$$p_\text{noise} = 1 - e^{-2\lambda\Delta t} = 1 - e^{-0.33 \times 0.5} = 0.15 \quad (\Delta t = 0.25 \text{s}) .$$
+
+`match_triggers.py` measures it directly, with the same search at the empty times halfway between injections: that
+is the noise column.
+
+## 6. Preliminary results
+
+### 6.1 Run 1: Omicron on Gaussian noise
+
+Each glitch $i$ that Omicron found gives a ratio $q_i = \hat\rho_i/\rho_i$. The columns are:
+
+- **5–8 to 80–200:** bins of the optimal SNR $\rho$. Each cell is the median of $q_i$ over the glitches found in that
+  bin.
+- **$r$ (12–200):** the mean of the four medians from 12 to 200, the class's ratio.
+- **Power law:** the least-squares straight line through all found glitches in log-log, $\hat\rho = a\rho^b$, written
+  $a x^b$ with $x = \rho$.
+- **Found:** the share of injected glitches with a trigger in their window.
+- **Noise:** the share of windows with nothing injected that still hold a trigger, so how often a match is noise.
+
+How each one is computed: Section 5.
+
+| Class | 5–8 | 8–12 | 12–20 | 20–40 | 40–80 | 80–200 | $r$ (12–200) | Power law | Found | Noise |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SineGaussian | 1.01 | 0.96 | 0.96 | 0.95 | 0.95 | 0.95 | **0.95** | $0.99 x^{0.99}$ | 0.77 | 0.30 |
+| Tomte | 1.01 | 0.94 | 0.92 | 0.92 | 0.92 | 0.92 | **0.92** | $0.99 x^{0.98}$ | 0.77 | 0.25 |
+| Ringdown | 0.93 | 0.89 | 0.89 | 0.87 | 0.88 | 0.88 | **0.88** | $0.93 x^{0.99}$ | 0.76 | 0.27 |
+| GaussianBlip | 0.96 | 0.81 | 0.89 | 0.91 | 0.83 | 0.89 | **0.88** | $1.01 x^{0.91}$ | 0.73 | 0.25 |
+| KoiFish | 1.00 | 0.86 | 0.86 | 0.86 | 0.84 | 0.86 | **0.86** | $0.95 x^{0.97}$ | 0.73 | 0.15 |
+| Blip | 0.87 | 0.79 | 0.80 | 0.79 | 0.84 | 0.80 | **0.81** | $0.84 x^{0.99}$ | 0.75 | 0.15 |
+| ScatteredLight | 0.85 | 0.67 | 0.64 | 0.64 | 0.66 | 0.62 | **0.64** | $0.80 x^{0.95}$ | 0.76 | 0.56 |
+| WhiteNoiseBurst | 0.71 | 0.59 | 0.55 | 0.50 | 0.50 | 0.48 | **0.51** | $0.75 x^{0.91}$ | 0.71 | 0.25 |
+
+- **$r$ is a constant of each class**, as expected: above SNR 12 the medians vary by at most a few hundredths
+  (`plot_fits.py`).
+- **Use $r$, not the power law.** The fit includes every found glitch, also the faint ones that noise pushes up, and
+  glitches matched to a noise trigger instead. Where $b$ is 0.91 it bends away from the medians: for GaussianBlip it
+  gives 0.63 at SNR 200, where the median is 0.89.
+- **The bound holds.** No median exceeds 1 above SNR 8. SineGaussian, which is a tile, gives 0.95, above the 0.89 that
+  Omicron's tile spacing guarantees.
+- **The faintest bin is biased upwards**, by noise (Limitations 3): 0.71–1.01 at SNR 5–8.
+- **Complex glitches lose most.** Arches (0.64) and noise bursts (0.51) spread over many tiles, and Omicron reports only
+  the loudest. WhiteNoiseBurst still falls slowly with SNR (0.55 → 0.48).
+- **The noise column is understood.** 15 553 triggers in about 46 frames is 0.33 per second, so a ±0.25 s window catches
+  one by chance with probability $1-e^{-0.33\times0.5}=0.15$: Blip's and KoiFish's 0.15. The other classes have wider
+  windows (half their duration), up to ScatteredLight's 0.56.
+
+![Omicron SNR / optimal SNR per class](../../docs/_static/omicron_snr/fits_300.png)
+
+*Grey: each glitch found. Blue: median per SNR bin, with its 16–84% range. Black: r, the mean of the medians
+above SNR 12. Orange: the least-squares power law. Below SNR 12 (shaded), noise pushes the ratio up, because near
+the threshold Omicron only finds the glitches that noise made louder.*
+
+### 6.2 The model against the measurement
+
+![measured r against predicted r](../../docs/_static/omicron_snr/model_vs_measured.png)
+
+With $\eta$ as defined in Section 7.1:
+
+| Class | Measured r | Predicted, no cut | $\eta$ | Predicted, above 10 Hz |
+|---|---|---|---|---|
+| SineGaussian | 0.95 | 1.00 | 0.96 | 1.00 |
+| Tomte | 0.92 | 0.97 | 0.95 | 0.97 |
+| Ringdown | 0.88 | 0.90 | 0.98 | 0.90 |
+| GaussianBlip | 0.88 | 0.97 | 0.91 | 0.98 |
+| KoiFish | 0.86 | 0.93 | 0.92 | 0.93 |
+| Blip | 0.81 | 0.91 | 0.89 | 0.91 |
+| ScatteredLight | 0.64 | 0.64 | 1.01 | 0.64 |
+| WhiteNoiseBurst | 0.51 | 0.50 | 1.02 | 0.50 |
+
+- **The order of the classes is the model's.** Glitches whose energy spreads over many tiles lose most, because
+  Omicron reports only the loudest tile.
+- **$\eta$ lies between 0.89 and 1.02,** as expected (Sections 3–4). Short broadband glitches lose 8–11% to the tile
+  spacing. Extended ones lose nothing, probably because noise also lifts the loudest of their many tiles.
+- **GaussianBlip's two groups come from energy below 10 Hz.** It is a positive pulse $e^{-(t/\tau)^2}$ with
+  $\tau$ = 10–50 ms, whose spectrum is centred on 0 Hz. The calibration run set the SNR without a low-frequency
+  cut, so the SNR also counts energy below 10 Hz, which no tile sees. Up to $\tau \approx$ 30 ms that energy is
+  small and r is 0.98. Beyond it, r drops to 0.4 at 50 ms (grey points below). Above 10 Hz, as SAGE's datasets
+  inject glitches (`glitch_f_low: 10`), r stays at 0.91–0.99.
+- **WhiteNoiseBurst's spread comes from $\tau$.** A longer burst spreads over more tiles, so r falls from about
+  0.6 to 0.44. Each burst is a different noise realisation, which adds about ±0.1 of scatter.
+
+![r against tau](../../docs/_static/omicron_snr/ratio_vs_parameter.png)
+
+### 6.3 What it means
+
+The correction is $\rho = \hat\rho/r$: Gravity Spy's SNRs should be multiplied by 1.05
+(SineGaussian) to 1.23 (Blip), 1.56 (ScatteredLight) and 2.0 (WhiteNoiseBurst) before SAGE uses them as optimal SNRs.
+An arch listed at SNR 12 should be simulated at 19; SAGE now uses 12. So SAGE's glitches are probably too faint, mostly ScatteredLight and
+WhiteNoiseBurst. These are also trencadis's worst classes, so it may do better on real ones (untested).
+
+### 6.4 eucaif v2.4: the model's predictions
+
+The ideal-tile model (Section 4) on v2.4's classes plus SineGaussian, with L1's and H1's O3 noise, glitches cut at
+10 Hz, 60 per class (`corrections_v24/tile_ratio_L1.csv`, `tile_ratio_H1.csv`). Median $r_\text{model}$:
+
+| Class | L1 | H1 | Run 1, measured (other population, no cut) |
+|---|---|---|---|
+| SineGaussian | 1.00 | 1.00 | 0.95 |
+| GaussianBlip | 0.99 | 0.94 | 0.88 |
+| Tomte | 0.97 | 0.95 | 0.92 |
+| BlipLowFrequency | 0.95 | 0.95 | |
+| KoiFish | 0.93 | 0.93 | 0.86 |
+| Blip | 0.91 | 0.92 | 0.81 |
+| Ringdown | 0.90 | 0.90 | 0.88 |
+| ScatteredLight (one arch, before v2.4) | 0.82 | 0.84 | 0.64 |
+| WhiteNoiseBurst | 0.50 | 0.50 | 0.51 |
+
+- **These are upper bounds.** Run 1 found Omicron at $\eta$ = 0.89–1.02 of the model (Section 6.2), so Omicron's $r$
+  for v2.4 should be about $0.9 \times$ these numbers for the short classes, and close to them for the extended ones.
+- **The two detectors agree** to 0.05: $r$ depends on the noise only through the whitening.
+- **ScatteredLight is the old single arch** (fringe frequency 18.5–38 Hz), above run 1's 0.64, whose arches reached
+  80 Hz and had no cut. v2.4's ScatteredLight, with harmonics and trains, is not in this table: run 2 measures it.
+
+### 6.5 Sets of arches: the model
+
+The ideal-tile model on the calibration's arch classes as they were before v2.4 (fringe frequency 18.5–38 Hz,
+`harmonic_ratio` 0.2), L1's O3 noise, cut at 10 Hz, 60 per class (`sage/data/noise/ANALYTIC_GLITCHES.md`, section
+4.5):
+
+| Class | Arches | $r_\text{model}$ median (16–84%) | Section 4.1 from $r_1 = 0.82$ |
+|---|---|---|---|
+| one arch | 1 | 0.82 (0.76–0.93) | (0.82) |
+| 2 harmonics | 2 | 0.65 (0.59–0.69) | $0.82/\sqrt{1 + 0.8^2} = 0.64$ |
+| 3 harmonics | 3 | 0.65 (0.58–0.68) | $0.82/\sqrt{1 + 0.8^2 + 0.24^2} = 0.62$ |
+| train of 2 | 2 | 0.58 (0.54–0.65) | $0.82/\sqrt 2 = 0.58$ |
+| train of 3 | 3 | 0.47 (0.44–0.53) | $0.82/\sqrt 3 = 0.47$ |
+| ArchEnemy's mix | 1–4 | 0.78 (0.56–0.90) | |
+
+The simple model of Section 4.1 explains every class to within 0.03. Run 2 repeats this with v2.4's arches
+(12–60 Hz, `harmonic_ratio` 0.6) and with Omicron and sgnax instead of the model.
+
+### 6.6 eucaif v2.4 with Omicron and sgnax (running)
+
+Run 2 (Section 2) measures, on the same frames: $r$ for every v2.4 class with Omicron and with sgnax, the two
+pipelines against each other glitch by glitch, and $r$ against the number of arches. Tests with 5 per class ran the
+frames and both searches at Livingston; the chunked DAG is being tested. Results: *to add.*
+
+## 7. The correction
+
+### 7.1 From the model and the measurement to the correction
+
+`eucaif/omicron_calibration/fit_corrections.py`, for each class $c$ with simulated glitches $i$:
+
+1. **Measured r.** $r_{\text{meas},c}$ is the mean of the median ratios $\hat\rho/\rho$ in the SNR bins from 12 to
+   200 (Section 5, step 3).
+2. **Efficiency.** How much of the ideal tile Omicron achieves, for the same glitches (no cut):
+   $$\eta_c = \frac{r_{\text{meas},c}}{\operatorname{median}_i  r_{\text{model},i}^{ \text{no cut}}} .$$
+   Expected between 0.89 and 1 (Section 4); noise can push it slightly above 1 for extended glitches.
+3. **Correction for glitches above 10 Hz,** which the calibration run did not measure:
+   $$r_c = \min\big(1, \eta_c \cdot \operatorname{median}_i  r_{\text{model},i}^{ 10 \text{Hz}}\big) .$$
+   The minimum keeps the bound. **Assumption (untested until Section 9.1):** $\eta_c$ does not change with the cut,
+   that is, Omicron's tiles lose the same share of the ideal tile with and without the energy below 10 Hz.
+4. **A table where r depends on a parameter** $p$ (GaussianBlip and WhiteNoiseBurst, $p = \tau$). The range of $p$
+   is cut into 8 log-spaced bins $B_k$; each bin with at least 3 glitches gives a point
+   $$p_k = \exp\big(\operatorname{median}_{i\in B_k} \ln p_i\big), \qquad
+   r_k = \min\big(1, \eta_c \cdot \operatorname{median}_{i\in B_k} r_{\text{model},i}^{ 10 \text{Hz}}\big) .$$
+   Log-spaced, not equal-count, bins, because $\tau$ is drawn uniformly and equal-count bins would leave its short end
+   out.
+5. **In SAGE** (Section 7.2), a glitch with parameter $p$ between $p_k$ and $p_{k+1}$ gets
+   $$r(p) = r_k + (r_{k+1}-r_k) \frac{\ln p - \ln p_k}{\ln p_{k+1} - \ln p_k} ,$$
+   and $r_1$ or $r_K$ beyond the ends. Its SNR drawn from `snr_range` is Omicron's, $\hat\rho$, and it is injected at
+   the optimal SNR $\rho = \hat\rho / r$.
+
+Run 1's corrections:
+
+From Section 7.1, with the measured r and the model above:
+
+| Class | `omicron_ratio` | Optimal SNR / Omicron SNR |
+|---|---|---|
+| SineGaussian | 0.952 | 1.05 |
+| Tomte | 0.92 | 1.09 |
+| Ringdown | 0.88 | 1.14 |
+| KoiFish | 0.855 | 1.17 |
+| Blip | 0.807 | 1.24 |
+| GaussianBlip | 0.896 → 0.828 for $\tau$ 12 → 45 ms | 1.12–1.21 |
+| ScatteredLight | 0.64 | 1.56 |
+| WhiteNoiseBurst | 0.619 → 0.485 for $\tau$ 1.9 → 7.7 ×10⁻³ s² | 1.6–2.1 |
+
+### 7.2 The correction in SAGE
+
+`GlitchPopulation` (`glitch_population.py`) reads an optional `omicron_ratio` for each class.
+- With it, the class's `snr_range` and `snr_index` describe Omicron's SNR, as Gravity Spy's do. Each glitch is
+  injected at the optimal SNR $\hat\rho/r$.
+- `params` carries both SNRs: `snr` (optimal, the one injected) and `snr_omicron`.
+- Without the key nothing changes, so existing configs and datasets are untouched.
+
+`r` is either a number or a table against one of the class's parameters. The table is interpolated linearly in
+log(parameter) and held constant beyond its ends:
+
+```yaml
+omicron_ratio: 0.952
+omicron_ratio: {parameter: tau, points: [[0.001859, 0.619], [0.002346, 0.596], [0.004717, 0.498], [0.007654, 0.485]]}
+```
+
+These ratios assume the glitch is band-limited above 10 Hz before its SNR is set: `apply(..., f_low=10)`, or
+`glitch_f_low: 10` in the dataset configs. All classes with their ratios are in
+`eucaif/omicron_calibration/sage_dense_omicron.yaml`.
+
+## 8. sgnax, Omicron's successor
+
+Omicron is not expected to run past IR1, so we calibrate its successor too. sgnax (git.ligo.org/detchar/sgn-dq/sgnax),
+a rewrite of SNAX on SGN, makes Q-transform triggers with `sgnax-qtransform`. This is what its code does, in the
+notation above (file names relative to `src/sgnax/`):
+
+- **The same tiles.** The window is bisquare with bandwidth $\Delta f = \phi\sqrt{11}/Q$ (`transforms/qtransform.py`).
+  Tiles are spaced by the Q-pipeline's metric: a step $2\sqrt{\mu/3}$ for a maximum mismatch $\mu$ (`metric.py`).
+- **The same estimator.** The coefficients are normalised so that whitened Gaussian noise gives
+  $\langle|X^\text{wh}|^2\rangle = 2$, and the SNR is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, set to 0 below 2: Omicron's
+  Eq. 2. One difference: each tile's $|X^\text{wh}|^2$ is divided by the noise variance measured in its own stretch of
+  the chunk (`local_variance`). In stationary Gaussian noise this is 1 on average, so it changes $\hat\rho$ only by
+  noise.
+- **The same reported tile.** Tiles closer in time than `cluster-dt` (0.1 s) form a cluster, which reports its
+  loudest tile (`transforms/trigger_clusterer.py`). Omicron also reports the loudest tile.
+- **Its own whitening.** sgnax estimates the PSD from the data as it streams, so its first tens of seconds are whitened
+  with a PSD that is still converging. Omicron estimates its own PSD per segment.
+
+So everything in Section 3 holds for sgnax too, with the same tiles: $\hat\rho = r\rho$ for a loud glitch, with
+the same bound $r \le 1$ and the same $r$ as Omicron, as long as both reach the same best tile. A difference between the two
+would come from the tile grid (the $Q$ and frequency ranges), from whitening, or from clustering. It would not come from the
+estimator.
+
+**The run.** Both pipelines run on the same eucaif v2.4 frames: v2's classes plus SineGaussian
+(`sage_v2_calibration.yaml`, Section 2), measured O3 noise cut at 10 Hz, and threshold 5 for both. For sgnax that is below its
+default of 5.5, so the two are compared at the same threshold. sgnax uses 10–8192 Hz, $Q$ 3.3166–150, mismatch 0.2 and
+cluster-dt 0.1 s (`run_sgnax.sh`). The matching and the fits are the ones above (`match_triggers.py` reads both
+formats). `recovery.py` draws, per class, the sgnax paper's Figs. 4–5: recovered versus injected SNR, frequency,
+found and missed, and the errors in SNR, frequency and time.
+
+**Results:** pending (run 2, Section 6.6).
+
+## 9. Checks to run
+
+### 9.1 The corrections
+
+Inject glitches at a *target Omicron SNR* (log-uniform on 5–200), each at the optimal SNR target / r, run Omicron,
+and compare. If the correction is right, Omicron SNR / target is 1 above SNR 12 in every class, at every $\tau$.
+At Livingston:
+
+```
+mkdir -p ~/GANs/omicron_check/logs && cp ~/GANs/omicron_calibration/aligo_O3actual_L1.txt ~/GANs/omicron_check/
+cd ~/sage/eucaif/omicron_calibration
+condor_submit run=$HOME/GANs/omicron_check per_class=300 config=eucaif/omicron_calibration/sage_dense_omicron.yaml "options=--f-low 10 --omicron-target" make_injections.sub
+bash launch_omicron.sh ~/GANs/omicron_check
+bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_check; python eucaif/omicron_calibration/match_triggers.py --config eucaif/omicron_calibration/sage_dense_omicron.yaml --reference omicron_snr_target $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results && python eucaif/omicron_calibration/plot_fits.py $R/results/calibration.json --matched $R/results/matched.csv --x-label "target Omicron SNR" --out $R/results/fits.png'
+```
+
+The check also tests the model on its own: with `--f-low 10`, GaussianBlip's low group should be gone.
+
+Results: *to add.* Run 1 used the glitch-frame population; the check should now use v2.4's classes.
+
+### 9.2 In real noise (planned)
+
+Runs 1 and 2 use Gaussian noise with a known spectrum, where Omicron's spectrum estimate is right on average. So $r$
+there measures only the tiles. In real noise three more things enter: Omicron's spectrum estimate drifts from the
+one SAGE uses to set $\rho$; other glitches and lines can be matched instead of the injection; and near threshold
+the efficiency changes. As Gravity Spy's SNRs come from real noise, the $r$ that converts them strictly is the
+real-noise one.
+
+The plan: inject SAGE's glitches into clean O3 L1 strain (science segments, CAT1 vetoes applied, no loud Omicron
+trigger within a few seconds), set $\rho$ with a local Welch PSD and also with T2000012, and estimate chance matches
+with time slides (the same matching with injection times shifted by about 8 s). About 300 per class for
+ScatteredLight and its arch classes, Blip and SineGaussian, after run 2. Expected (untested): $r$ close to the
+Gaussian value for loud glitches, with more scatter and an upward bias below SNR 15.
+
+## 10. Limitations
+
+1. **A quarter of the injections were missed in every class** of run 1 (found 0.71–0.77), even though only 24% have
+   an optimal SNR below 12. The share is the same for classes Omicron sees well and badly, and the classes are
+   interleaved in every frame. So whole frames, or the ends of Omicron's segments, may lack triggers. To check: the
+   share found per frame and per SNR bin (`matched.csv`). $r$, measured on the glitches found, is not affected.
+2. **Found also counts noise:** a missed glitch can be matched to a noise trigger, mostly for ScatteredLight, whose
+   window is the widest. Omicron searches up to 8192 Hz; we will keep 10–1000 Hz.
+3. **Faint glitches bias $r$ upwards:** near the threshold we only see those that noise helped. That is why $r$ is
+   taken from SNR 12–200.
+4. **Only medians were used for the corrections.** `corrections/calibration_300.json` was rebuilt from the printed
+   table; the full `calibration.json` and `matched.csv` are at Livingston, under `~/GANs/`.
+5. **WhiteNoiseBurst's table starts at $\tau$ = 1.9×10⁻³ s²** (its `tau` is in s²; the envelope's width is
+   $\sqrt{\tau/2}$). $\tau$ is drawn uniformly, so few bursts are shorter. Below that the table holds 0.62, where the
+   model gives up to 0.9: those glitches are made too loud, but they are rare.
+6. **Simulated shapes and Gaussian noise:** real glitches of a class may have another $r$, and Omicron's spectrum
+   estimate in real data adds more (Section 9.2).
+7. **One detector and one spectrum per measurement** (L1, O3). $r$ depends on the spectrum through the whitening, most
+   for glitches with low-frequency energy; the model gives H1 within 0.05 of L1 (Section 6.4).
+
+## 11. Next
+
+1. Run 2's results: $r$ for v2.4 with Omicron and sgnax, the two compared, and $r$ against the number of arches.
+2. Find run 1's missing quarter (Limitations 1).
+3. The check of the corrections (Section 9.1), with v2.4's classes.
+4. Corrections for v2.4 (`omicron_ratio`, opt-in, release v2.5), per glitch for ScatteredLight if Section 4.1 holds.
+   Not during trencadis's phase 1: it would change the data between models.
+5. Real noise (Section 9.2).
+6. Compare duration, bandwidth, $Q$ and frequencies too, for gengli 2.
+
+## 12. Running it
+
+### 12.1 Noise spectrum
 
 The calibration and check runs, and `tile_ratio.py`, use **L1's O3 amplitude spectral density** (ASD), LIGO-T2000012,
 `aligo_O3actual_L1.txt` (downloaded below):
@@ -16,14 +600,14 @@ The calibration and check runs, and `tile_ratio.py`, use **L1's O3 amplitude spe
 
 So below 10 Hz the noise is as low as at 10 Hz, much lower than a real detector's. A glitch's energy there counts in
 $\rho$ unless `--f-low 10` removes it first. That is the origin of GaussianBlip's low group
-(`OMICRON_SNR.md`, Section 5.2).
+(Section 6.2).
 
 **Not the same spectrum as SAGE's datasets:** `sage_analytic_glitches_dense.yaml` (and `sage_dense_omicron.yaml`) use
 the analytic `aLIGOZeroDetHighPower`, which SAGE zeroes below 10 Hz, together with `glitch_f_low: 10`. The run
 overrides it with `--asd`. Since r depends on the spectrum through the whitening, the corrections hold for L1's O3
-spectrum (`OMICRON_SNR.md`, Limitations 5).
+spectrum (Limitations 7).
 
-## Running it
+### 12.2 Run 1 and the corrections
 
 On `ldas-grid` (Livingston: the CIT jobs stayed on hold), with SAGE's `eucaif` branch in `~/sage`:
 
@@ -47,15 +631,15 @@ Then, on any machine with SAGE (`corrections/` keeps the inputs and outputs of t
 ```
 # 4. r predicted by one ideal tile, with and without the 10 Hz cut (~1 h on a laptop for 60 per class)
 python eucaif/omicron_calibration/tile_ratio.py --config eucaif/glitch_frames/sage_analytic_glitches_dense.yaml --asd aligo_O3actual_L1.txt --per-class 60 --out tile_ratio.csv
-# 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of OMICRON_SNR.md
+# 5. each class's omicron_ratio (into sage_dense_omicron.yaml) and the figures of Section 6
 python eucaif/omicron_calibration/fit_corrections.py tile_ratio.csv results/calibration.json --out-dir corrections
-# 6. the fits, step by step, one figure per class (Omicron_calibration.md); --simulate 0.8 instead draws a toy class
+# 6. the fits, step by step, one figure per class (Section 5); --simulate 0.8 instead draws a toy class
 python eucaif/omicron_calibration/fit_steps.py --matched results/matched.csv --out-dir results/fit_steps
 ```
 
-The check of the corrections: `OMICRON_SNR.md`, Section 7.
+The check of the corrections: Section 9.1.
 
-## The calibration of eucaif v2.4 (Omicron and sgnax)
+### 12.3 Run 2: eucaif v2.4 with Omicron and sgnax
 
 v2.4's own glitches (`sage_v2_calibration.yaml`: v2's population plus SineGaussian, the reference class, and five
 classes of sets of scattered-light arches, `../../sage/data/noise/ANALYTIC_GLITCHES.md`) on L1's O3 noise, cut at
@@ -116,3 +700,48 @@ $R/results_omicron/matched.csv $R/results_sgnax/matched.csv --pipeline Omicron s
 Then the corrections, measured with the cut: `fit_corrections.py tile_ratio.csv results_omicron/calibration.json
 --calibration-f-low 10 --f-low 10 --out-dir corrections_v24`, with `tile_ratio.py --config sage_v2_calibration.yaml
 --asd eucaif/v2/asd/aligo_O3actual_L1.txt --f-low 10`.
+
+## Appendix: Omicron, sgnax and SAGE's Q-transform
+
+The three compute the same tiles and serve two purposes: Omicron and sgnax detect glitches and measure their SNR;
+SAGE's Q-transform makes the inputs of machine-learning models.
+
+**What they share.** A tile $(\tau, \phi, Q)$ has a bisquare window in frequency of bandwidth $\Delta f = \phi\sqrt{11}/Q$,
+and its coefficient $X$ is the inverse FFT of the whitened data's spectrum times that window; in noise,
+$X = n_1 + i n_2$. Tiles are spaced so that neighbours lose at most a fraction $\mu$ of energy ($\mu = 0.2$): a metric
+step of $2\sqrt{\mu/3}$ in $\ln Q$, $\ln f$ and time. The code: Omicron's C++, sgnax's `metric.py` and
+`transforms/qtransform.py`, and `sage/dsp/qtransform.py`, which reproduces gwpy's `q_transform`. Up to its
+normalisation, a tile is the same number in all three.
+
+**Where they differ: the normalisation.**
+
+- **Omicron and sgnax** scale $X$ so that noise gives $\langle|X|^2\rangle = 2$ exactly. Then $\hat\rho = \sqrt{|X|^2 - 2}$ is an
+  SNR (Section 3, "Why noise gives 2").
+- **SAGE (gwpy)** divides each tile's $|X|^2$ by the median $|X|^2$ of its frequency row, $E = |X|^2/\text{median}$. In
+  noise $|X|^2$ is exponential with mean 2, whose median is $2\ln 2 = 1.39$, so $E$ has median 1 and mean
+  $1/\ln 2 = 1.44$. $E$ is not an SNR. Where the row's median is set by noise,
+  $$\hat\rho^2 \approx 2\ln 2 \cdot E - 2 ;$$
+  a long or loud glitch raises its row's median and breaks this (e.g. ScatteredLight).
+
+**The rest:**
+
+| | Omicron | sgnax | SAGE |
+|---|---|---|---|
+| Purpose | triggers, offline | triggers, streaming (successor) | images and tiles for ML |
+| Code | C++, per segment | Python/torch on SGN | torch, batched; equals gwpy to ~1e-6 |
+| Whitening | its own PSD per segment | PSD estimated as it streams (warm-up) | FIR with a known ASD, ends cropped |
+| Value per tile | $\hat\rho = \sqrt{\|X\|^2 - 2}$ | the same, with a local-variance correction | $E = \|X\|^2/$row median |
+| $Q$, frequency (our runs) | production ini | 3.32–150, 10–8192 Hz | 4–64, 10–1000 Hz (v2) |
+| Selection | $\hat\rho \ge 5$ | $\hat\rho \ge 5$ (default 5.5) | none: every tile |
+| Output | loudest tile per cluster | loudest tile per 0.1 s cluster | the Q-plane with the loudest tile, spline-interpolated to 256×256 |
+| Phase | reported | reported | lost in the image; kept in the complex tiles at $Q$ = 5.7 and 45.3 (`tiles_q`), which can be inverted |
+
+**What it means here.**
+
+1. **$r$ carries over between Omicron and sgnax:** same estimator, so a difference points to whitening or tiling.
+2. **SAGE's images are not on the SNR scale:** a glitch's brightest pixel is a median-normalised energy, and the
+   spline can overshoot or smooth the peak tile. The calibration's $r$ applies to the SNR SAGE injects, not to pixel
+   values.
+3. **The $Q$ ranges differ:** sgnax starts at $Q = \sqrt{11} = 3.32$, the smallest $Q$ for which the bisquare window fits
+   ($Q' = Q/\sqrt{11} = 1$); SAGE starts at 4, so very short glitches (blips, WhiteNoiseBurst) match its tiles a
+   little less well.

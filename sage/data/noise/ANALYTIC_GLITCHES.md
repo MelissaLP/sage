@@ -12,7 +12,7 @@ measurements behind them. The scattered-light arches (Section 4) get the most de
 - **The SNR is the optimal SNR,**
   $$\rho^2 = 4\int_{f_\text{low}}^{\infty} \frac{|\tilde h(f)|^2}{S(f)} df ,$$
   with $S(f)$ the one-sided PSD of the noise and $f_\text{low}$ the cut (10 Hz in eucaif v2.4). This is not the SNR
-  that Omicron or Gravity Spy report: see `eucaif/omicron_calibration/OMICRON_SNR.md`.
+  that Omicron or Gravity Spy report: see `eucaif/omicron_calibration/README.md`.
 - **Phase.** The phase $\phi$ multiplies a sine, so $\phi = \pi/2$ makes a glitch symmetric about its centre $t_0$.
 - **Ranges.** A parameter given as `(low, high)` is drawn uniformly per glitch; a single number is fixed.
 
@@ -45,9 +45,9 @@ $\ln f$ is $1/\sqrt g$. SAGE's ranges per class are the 5th–95th percentiles o
 **Antiglitch's SNR is an optimal SNR.** Antiglitch measures each glitch's SNR by matched filtering the whitened data
 with its fitted model. If the model is the glitch, the matched filter's mean square is $\rho^2 + 2$ (two quadratures),
 so this estimates $\rho$, the quantity SAGE injects. Gravity Spy's SNR is Omicron's, $\hat\rho \approx r\rho$ with
-$r < 1$ (`eucaif/omicron_calibration/OMICRON_SNR.md`). For the 3874 glitches Antiglitch fitted, the median of Gravity Spy's SNR over Antiglitch's
+$r < 1$ (`eucaif/omicron_calibration/README.md`). For the 3874 glitches Antiglitch fitted, the median of Gravity Spy's SNR over Antiglitch's
 (both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
-measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/Omicron_calibration.md`).
+measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/README.md`).
 
 ## 4. Scattered-light arches (ArchEnemy)
 
@@ -208,7 +208,7 @@ $[0.71, 0.17, 0.12]$ (H1 and L1 averaged, trains capped at 3). These numbers are
 ### 4.4 ArchEnemy's SNR and Gravity Spy's
 
 **What is compared.** For the same real glitch, ArchEnemy's SNR $\rho_\text{AE}$ (a matched filter against one arch,
-normalised with the PSD, 15 Hz cut) and Gravity Spy's SNR $\hat\rho$ (Omicron's, `OMICRON_SNR.md` in
+normalised with the PSD, 15 Hz cut) and Gravity Spy's SNR $\hat\rho$ (Omicron's, `README.md` in
 `eucaif/omicron_calibration`). If $\rho_\text{AE}$ were the optimal SNR $\rho$, their ratio
 $q = \hat\rho/\rho_\text{AE}$ would be Omicron's $r$ for real scattered light.
 
@@ -235,7 +235,7 @@ SAGE's arches too faint, not too bright.
 
 ### 4.5 What sets of arches do to Omicron's ratio
 
-The ideal-tile model of `eucaif/omicron_calibration/OMICRON_SNR.md` (Section 3) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
+The ideal-tile model of `eucaif/omicron_calibration/README.md` (Section 4) on the calibration's classes, L1's O3 noise, cut at 10 Hz, 60
 glitches each:
 
 **Why sets lower $r$.** Omicron reports the SNR of its loudest tile, $\hat\rho \approx \rho_\text{tile}$. Split a glitch

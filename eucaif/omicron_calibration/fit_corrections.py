@@ -1,5 +1,5 @@
 """
-The omicron_ratio of each class (GlitchPopulation, OMICRON_SNR.md): measured r with Omicron (match_triggers.py's
+The omicron_ratio of each class (GlitchPopulation, README.md Section 7): measured r with Omicron (match_triggers.py's
 calibration.json) and predicted r of one ideal tile (tile_ratio.py), combined.
 
 1. Efficiency. The ideal tile is an upper bound of Omicron's r: its tiles are spaced, so it loses up to 11% of the
