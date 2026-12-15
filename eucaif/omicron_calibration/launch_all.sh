@@ -77,14 +77,14 @@ rm -f "$CHUNK/omicron/condor/omicron_all.dag"
 ln -s "\$(ls "$CHUNK"/omicron/condor/*.dag | grep -v omicron_all.dag | head -n 1)" "$CHUNK/omicron/condor/omicron_all.dag"
 bash "$HERE/launch_sgnax.sh" "$CHUNK"
 EOF
-    # After both searches: one file per pipeline, then pyomicron's per-segment files (ROOT, XML, HDF5, merge/) go
+    # After both searches: one file per pipeline, then Omicron's per-segment files (ROOT, XML, HDF5) go
     cat > "$DAG/pack_$i.sh" <<EOF
 #!/bin/bash
 set -eo pipefail
 source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh
 conda activate igwn
 python "$HERE/pack_triggers.py" "$CHUNK/omicron/triggers/*/*.h5" --out "$CHUNK/omicron_triggers.h5" \\
-    --delete "$CHUNK/omicron/triggers" "$CHUNK/omicron/merge"
+    --delete "$CHUNK/omicron/triggers"
 python "$HERE/pack_triggers.py" "$CHUNK/sgnax/triggers/*.h5" --out "$CHUNK/sgnax_triggers.h5" \\
     --delete "$CHUNK/sgnax/triggers"
 # the frames too, once both are packed: seed and GPS start (run_info.txt) remake them

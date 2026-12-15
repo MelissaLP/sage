@@ -36,7 +36,8 @@ chmod +x "$RUN/run_omicron_wrapper.sh"
 source "$IGWN/etc/profile.d/conda.sh"
 conda activate igwn
 
-# --skip-rm keeps Omicron's own trigger files, which match_triggers.py reads
+# --skip-rm keeps Omicron's own trigger files, which match_triggers.py (or pack_triggers.py) reads; so the
+# post-processing (merge, ligolw_add, gzip, then removing those files) is skipped: it failed at LLO and is not used
 omicron-process GW \
     --gps "$START" "$END" \
     --ifo L1 \
@@ -46,6 +47,7 @@ omicron-process GW \
     --cache-file "$RUN/sage.lcf" \
     --file-tag SAGE \
     --skip-rm \
+    --skip-postprocessing \
     -vvv \
     --condor-accounting-group ligo.dev.o4.detchar.transient.omicron \
     --condor-command "getenv=False" \

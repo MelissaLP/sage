@@ -4,12 +4,12 @@ single 'triggers' table, every column kept, which match_triggers.py reads as an 
 given folders are then removed, only if the packed file holds as many triggers as the files it was made from.
 
 launch_all.sh runs it after each chunk's searches: pyomicron's --skip-rm leaves dozens of files per frame (ROOT, XML
-and HDF5 per Omicron segment, and merge/), and only the HDF5 triggers are used.
+and HDF5 per Omicron segment), and only the HDF5 triggers are used.
 
 Usage:
 
     python pack_triggers.py "chunk_0/omicron/triggers/*/*.h5" --out chunk_0/omicron_triggers.h5 \\
-        --delete chunk_0/omicron/triggers chunk_0/omicron/merge
+        --delete chunk_0/omicron/triggers
 """
 
 import argparse
