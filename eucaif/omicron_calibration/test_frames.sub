@@ -1,0 +1,33 @@
+# HTCondor: can a job in SAGE's CPU image read real strain frames? (test_frames.py, README.md Section 9.2). From
+# ldas-grid, in a folder with logs/; the frame comes from gw_data_find on the submit host:
+#
+#   frame=$(gw_data_find -o L -t L1_HOFT_C01 -s 1256655618 -e 1256655628 -u file | head -1)
+#   condor_submit frame=$frame ~/sage/eucaif/omicron_calibration/test_frames.sub
+#   cat logs/test_frames.out logs/test_frames.err
+
+SAGE               = $ENV(HOME)/sage
+
+universe           = container
+container_image    = $(SAGE)/sage_cpu.sif
+
+executable          = /opt/conda/envs/sage/bin/python
+transfer_executable = False
+arguments           = "test_frames.py $(frame)"
+# passed on so the in-job gwdatafind check uses the same server as the submit host
+environment         = "OMP_NUM_THREADS=1 GWDATAFIND_SERVER=$ENV(GWDATAFIND_SERVER) LIGO_DATAFIND_SERVER=$ENV(LIGO_DATAFIND_SERVER)"
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(SAGE)/eucaif/omicron_calibration/test_frames.py
+
+requirements   = (Arch == "X86_64")
+output         = logs/test_frames.out
+error          = logs/test_frames.err
+log            = logs/test_frames.log
+request_cpus   = 1
+request_memory = 2GB
+request_disk   = 1GB
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+queue
