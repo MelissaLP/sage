@@ -22,6 +22,19 @@ import pandas as pd
 
 R_FROM = 12.0  # optimal SNR above which the ratio is taken as the class's r
 BLUE, ORANGE, INK, MUTED, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6"
+PIPELINE_COLOURS = ("cornflowerblue", "darkorange")  # Omicron, sgnax (plot_snr.py, fit_ratio.py)
+# SciencePlots 2.2.2's science.mplstyle with misc/no-latex.mplstyle (its colour cycle and figure size are not used)
+SCIENCE_STYLE = {
+    "xtick.direction": "in", "xtick.major.size": 3, "xtick.major.width": 0.5, "xtick.minor.size": 1.5,
+    "xtick.minor.width": 0.5, "xtick.minor.visible": True, "xtick.top": True,
+    "ytick.direction": "in", "ytick.major.size": 3, "ytick.major.width": 0.5, "ytick.minor.size": 1.5,
+    "ytick.minor.width": 0.5, "ytick.minor.visible": True, "ytick.right": True,
+    "axes.linewidth": 0.5, "grid.linewidth": 0.5, "lines.linewidth": 1.0, "legend.frameon": False,
+    "savefig.bbox": "tight", "savefig.pad_inches": 0.05,
+    "text.usetex": False, "font.family": "serif", "font.serif": ["STIXGeneral"], "mathtext.fontset": "cm",
+    "axes.formatter.use_mathtext": True,
+    "axes.grid": False, "font.size": 9,  # not SciencePlots': gwpy's import turns the grid on; one size for all text
+}
 
 
 def class_r(bins: list) -> float:

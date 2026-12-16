@@ -4,17 +4,19 @@
 #
 #   for s in 0 1; do condor_submit run=$PWD per_class=50 seed=$s ~/sage/eucaif/omicron_calibration/run_chunk.sub; done
 #
-# launch_all.sh runs it as one DAG node per chunk (VARS run, per_class, seed, config).
+# launch_all.sh runs it as one DAG node per chunk (VARS run, per_class, seed, config, snr).
 
 SAGE        = $ENV(HOME)/sage
 HERE        = $(SAGE)/eucaif/omicron_calibration
 config      = $(config:eucaif/omicron_calibration/sage_v2_calibration.yaml)
+# optimal, or target: the SNRs drawn are Omicron's targets (run_chunk.sh)
+snr         = $(snr:optimal)
 gps_expr    = 1400000000 + $(seed) * 1000000
 gps_start   = $INT(gps_expr)
 
 universe            = vanilla
 executable          = $(HERE)/run_chunk.sh
-arguments           = "$(per_class) $(seed) $(gps_start) $Fnx(config) $(SAGE)/sage_cpu.sif $ENV(HOME)/sgnax.sif"
+arguments           = "$(per_class) $(seed) $(gps_start) $Fnx(config) $(SAGE)/sage_cpu.sif $ENV(HOME)/sgnax.sif $(snr)"
 # conda's activation wants HOME; nothing else is taken from the submit host
 environment         = "HOME=$ENV(HOME)"
 

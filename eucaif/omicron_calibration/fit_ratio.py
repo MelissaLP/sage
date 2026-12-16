@@ -1,0 +1,200 @@
+"""
+The spread of each class's SNR ratio around r: a Gaussian model, its fit and its normality tests, per class and
+pipeline; and the corrected population config that injects at the optimal SNR target / r (the run that checks it).
+
+Model
+-----
+For glitch i, rho_i is its injected optimal SNR, rho_hat_i the SNR of the pipeline's loudest trigger in its window
+(match_triggers.py) and q_i = rho_hat_i / rho_i. Its loudest tile catches a share r_i of the glitch, which depends on
+its shape, and the noise adds n_i with unit variance per quadrature (Robinet et al. 2020, Sec. 2), so for rho_i >> 1
+rho_hat_i = r_i rho_i + n_i, n_i ~ N(0, 1), and
+
+    q_i = r_i + n_i / rho_i.
+
+Assuming r_i ~ N(r, s_r^2) within a class, q_i | rho_i ~ N(r, s_r^2 + 1 / rho_i^2): the noise term dominates for
+faint glitches, s_r (the class's intrinsic spread) for loud ones.
+
+- r is fixed: the class's r of match_triggers.py and plot_fits.py, the mean of the median ratios in the SNR bins from
+  R_FROM (12) up, the number the correction uses. Only s_r is fitted, by maximum likelihood.
+- The glitches used: found, rho_i >= R_FROM (below it the threshold keeps only those noise lifted) and q_i <= Q_MAX
+  (1.5; above it the trigger is a neighbouring injection's: ScatteredLightT2/T3 with Omicron).
+- Normality: the standardised residuals z_i = (q_i - r) / sqrt(s_r^2 + 1 / rho_i^2) should be N(0, 1). Tested with
+  Shapiro-Wilk (W, and p: small p rejects normality) and Anderson-Darling (A^2 against its 5 % critical value; it
+  weighs the tails more). Both test the shape only (they fit their own mean and scale), so a z centred off 0 or of
+  the wrong width shows in its mean and standard deviation, which are reported too. Where the Gaussian fails (the
+  arches, WhiteNoiseBurst: skewed), q05 and q95 are the honest spread.
+
+The correction and what it predicts
+-----------------------------------
+For a target Omicron SNR T (Gravity Spy's), the glitch is injected at rho = T / r (make_injections.py
+--omicron-target with the class's omicron_ratio = r). Then rho_hat = (r_i / r) T + n, so
+
+    rho_hat / T ~ N(1, (s_r / r)^2 + 1 / T^2):
+
+the median of rho_hat / T is 1 above T ~ 12 for every class, and its spread is s_r / r plus the noise term. For the
+classes where the Gaussian fails the median is still 1 and the spread is (q05 / r, q95 / r).
+
+The corrected config takes r from the first pipeline given (Omicron: Gravity Spy's SNRs are Omicron's).
+
+Output (``--out-dir``): ratio_fit.json (per pipeline and class: r, s_r, n, the excluded, the tests, the mean and
+standard deviation of z, q05, q95), ratio_fit.png (the histogram of z per class, each pipeline, with N(0, 1)), and with
+``--corrected-config`` the config with an omicron_ratio per class.
+
+Usage, from the SAGE repo root:
+    python eucaif/omicron_calibration/fit_ratio.py results_omicron/matched.csv results_sgnax/matched.csv \
+        --pipeline Omicron sgnax --out-dir results_fit \
+        --corrected-config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml
+"""
+import argparse
+import json
+import math
+import re
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # after choosing the backend
+import numpy as np
+import pandas as pd
+from match_triggers import class_summary
+from plot_fits import INK, PIPELINE_COLOURS, R_FROM, SCIENCE_STYLE, class_r
+from scipy import optimize, stats
+
+DEFAULT_CONFIG = "eucaif/omicron_calibration/sage_v2_calibration.yaml"  # run 2's population
+Q_MAX = 1.5  # above it the matched trigger is a neighbouring injection's, not the glitch's
+COLUMNS = 4
+
+
+def class_ratio(rows: pd.DataFrame) -> float:
+    """Return a class's r from its matched rows (match_triggers.py's bins, plot_fits.py's mean)."""
+    return class_r(class_summary(rows.reset_index(drop=True), float("nan"))["bins"])
+
+
+def fit_spread(q: np.ndarray, rho: np.ndarray, r: float) -> float:
+    """Return s_r maximising the likelihood of q_i ~ N(r, s_r^2 + 1 / rho_i^2), r fixed."""
+    def negative_log_likelihood(log_spread: float) -> float:
+        sigma = np.sqrt(np.exp(2 * log_spread) + 1 / rho**2)
+        return -stats.norm.logpdf(q, r, sigma).sum()
+
+    # bounded in log: s_r from 1e-4 (noise only) to 1 (the ratio itself)
+    result = optimize.minimize_scalar(negative_log_likelihood, bounds=(math.log(1e-4), 0.0), method="bounded")
+    return float(math.exp(result.x))
+
+
+def normality(z: np.ndarray) -> dict:
+    """Return Shapiro-Wilk's W and p and Anderson-Darling's A^2 and 5 % critical value, for N(0, 1) residuals z."""
+    shapiro = stats.shapiro(z)
+    anderson = stats.anderson(z, dist="norm")
+    critical_5 = float(anderson.critical_values[list(anderson.significance_level).index(5.0)])
+    return {"shapiro_w": float(shapiro.statistic), "shapiro_p": float(shapiro.pvalue),
+            "anderson_a2": float(anderson.statistic), "anderson_critical_5": critical_5,
+            "anderson_normal_5": bool(anderson.statistic < critical_5)}
+
+
+def fit_class(rows: pd.DataFrame) -> tuple:
+    """Return one class's fit (a dict for ratio_fit.json) and its residuals z."""
+    r = class_ratio(rows)
+    loud = rows[rows["omicron_snr"].notna() & (rows["optimal_snr"] >= R_FROM)]
+    q = (loud["omicron_snr"] / loud["optimal_snr"]).to_numpy()
+    rho = loud["optimal_snr"].to_numpy()
+    kept = q <= Q_MAX
+    q, rho = q[kept], rho[kept]
+    spread = fit_spread(q, rho, r)
+    z = (q - r) / np.sqrt(spread**2 + 1 / rho**2)
+    fit = {"r": r, "s_r": spread, "s_r_over_r": spread / r, "n": len(q), "excluded_above_q_max": int((~kept).sum()),
+           "z_mean": float(z.mean()), "z_std": float(z.std(ddof=1)), "skewness": float(stats.skew(z)),
+           "q05": float(np.quantile(q, 0.05)), "q95": float(np.quantile(q, 0.95)), **normality(z)}
+    return fit, z
+
+
+def histogram_panel(axis, name: str, residuals: list, fits: list, labels: list) -> None:
+    """Draw one class: the histogram of z of each pipeline, N(0, 1), and each pipeline's W and p as a legend."""
+    edges = np.linspace(-5, 5, 41)
+    centres = np.linspace(-5, 5, 200)
+    axis.plot(centres, stats.norm.pdf(centres), color=INK, lw=1, ls="--", label="$N(0, 1)$")
+    for z, fit, label, colour in zip(residuals, fits, labels, PIPELINE_COLOURS):
+        axis.hist(np.clip(z, edges[0], edges[-1]), bins=edges, density=True, histtype="step", color=colour, lw=1.4,
+                  label=f"{label}: $W$ = {fit['shapiro_w']:.3f}, $p$ = {fit['shapiro_p']:.1g}")
+    axis.set(xlim=(edges[0], edges[-1]), yscale="log", ylim=(1e-3, 30))  # room above for the legend
+    axis.legend(loc="upper left", fontsize=7, handlelength=1.5)
+    axis.set_title(name, fontsize=9, loc="left")
+
+
+def figure(path: Path, names: list, residuals: dict, fits: dict, labels: list) -> None:
+    """Write the histograms of z, one panel per class."""
+    plt.rcParams.update(SCIENCE_STYLE)
+    rows = math.ceil(len(names) / COLUMNS)
+    fig, axes = plt.subplots(rows, COLUMNS, figsize=(13, 2.8 * rows), squeeze=False, sharex=True)
+    for axis, name in zip(axes.flat, names):
+        histogram_panel(axis, name, [residuals[label][name] for label in labels],
+                        [fits[label][name] for label in labels], labels)
+    for axis in axes.flat[len(names):]:
+        axis.set_visible(False)
+    for axis in axes[:, 0]:
+        axis.set_ylabel("Density")
+    for axis in axes[-1]:
+        axis.set_xlabel("Standardised residual $z$ (clipped at $\\pm 5$)")
+    fig.tight_layout()
+    fig.savefig(path, dpi=150)
+
+
+def write_corrected_config(source: Path, target: Path, ratios: dict) -> None:
+    """Copy the config with each class's omicron_ratio added after its duration line (keeping the comments)."""
+    lines, current, inserted = [], None, set()
+    for line in source.read_text().splitlines():
+        lines.append(line)
+        header = re.match(r"^  (\w+):\s*$", line)
+        if header:
+            current = header.group(1)
+        if current in ratios and re.match(r"^    duration:", line):
+            lines.append(f"    omicron_ratio: {ratios[current]:.4f}  # fit_ratio.py: r of run 2 (Omicron)")
+            inserted.add(current)
+    missing = set(ratios) - inserted
+    if missing:
+        raise ValueError(f"no duration line found for {sorted(missing)} in {source}")
+    note = (f"# {target.name}: {source.name} with each class's omicron_ratio,\n"
+            "# r measured with Omicron in run 2 (fit_ratio.py). For the run that checks the correction:\n"
+            "# make_injections.py --omicron-target injects at the optimal SNR target / omicron_ratio, so Omicron's\n"
+            "# SNR should come out at the target (launch_all.sh ... target).\n#\n")
+    target.write_text(note + "\n".join(lines) + "\n")
+
+
+def main() -> None:
+    """Fit every class of every pipeline, write the results, the figure and the corrected config."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("matched", nargs="+", help="matched.csv of match_triggers.py, one per pipeline (at most 2)")
+    parser.add_argument("--pipeline", nargs="+", required=True, help="the pipelines' names, in the same order")
+    parser.add_argument("--config", default=DEFAULT_CONFIG, help="the run's population, copied for the correction")
+    parser.add_argument("--corrected-config", help="where to write the config with omicron_ratio (first pipeline's r)")
+    parser.add_argument("--out-dir", required=True)
+    args = parser.parse_args()
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+
+    fits, residuals = {}, {}
+    for path, label in zip(args.matched, args.pipeline):
+        table = pd.read_csv(path)
+        fits[label], residuals[label] = {}, {}
+        for name in sorted(table["cls"].unique()):
+            fits[label][name], residuals[label][name] = fit_class(table[table["cls"] == name])
+    (out / "ratio_fit.json").write_text(json.dumps(fits, indent=1))
+
+    first = args.pipeline[0]
+    names = sorted(fits[first], key=lambda name: -fits[first][name]["r"])
+    figure(out / "ratio_fit.png", names, residuals, fits, args.pipeline)
+    print(f"{'class':19s}" + "".join(f" {label:>44s}" for label in args.pipeline))
+    print(f"{'':19s}" + "   r     s_r  s_r/r  z std     W      p     A2 (5%)" * len(args.pipeline))
+    for name in names:
+        cells = [f"{f['r']:6.3f} {f['s_r']:6.3f} {f['s_r_over_r']:5.3f} {f['z_std']:5.2f} {f['shapiro_w']:6.3f} "
+                 f"{f['shapiro_p']:6.1g} {f['anderson_a2']:5.2f} ({f['anderson_critical_5']:.2f})"
+                 for f in (fits[label][name] for label in args.pipeline)]
+        print(f"{name:19s} " + "   ".join(cells))
+    if args.corrected_config:
+        write_corrected_config(Path(args.config), Path(args.corrected_config),
+                               {name: fits[first][name]["r"] for name in names})
+        print("wrote", args.corrected_config)
+
+
+if __name__ == "__main__":
+    main()

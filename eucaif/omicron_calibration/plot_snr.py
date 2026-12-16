@@ -54,24 +54,12 @@ from match_triggers import SNR_EDGES, class_summary
 from matplotlib import ticker
 from matplotlib.legend_handler import HandlerLine2D
 from mpl_toolkits.axes_grid1 import make_axes_locatable
-from plot_fits import INK, MUTED, R_FROM, class_r
+from plot_fits import INK, MUTED, PIPELINE_COLOURS, R_FROM, SCIENCE_STYLE, class_r
 
 from sage.data.noise import GlitchInjector, GlitchPopulation
 
-# SciencePlots 2.2.2's science.mplstyle with misc/no-latex.mplstyle (its colour cycle and figure size are not used)
-SCIENCE_STYLE = {
-    "xtick.direction": "in", "xtick.major.size": 3, "xtick.major.width": 0.5, "xtick.minor.size": 1.5,
-    "xtick.minor.width": 0.5, "xtick.minor.visible": True, "xtick.top": True,
-    "ytick.direction": "in", "ytick.major.size": 3, "ytick.major.width": 0.5, "ytick.minor.size": 1.5,
-    "ytick.minor.width": 0.5, "ytick.minor.visible": True, "ytick.right": True,
-    "axes.linewidth": 0.5, "grid.linewidth": 0.5, "lines.linewidth": 1.0, "legend.frameon": False,
-    "savefig.bbox": "tight", "savefig.pad_inches": 0.05,
-    "text.usetex": False, "font.family": "serif", "font.serif": ["STIXGeneral"], "mathtext.fontset": "cm",
-    "axes.formatter.use_mathtext": True,
-    "axes.grid": False, "font.size": 9,  # not SciencePlots': gwpy's import turns the grid on; one size for all text
-}
 # per pipeline, in the order given: colour, point size and the marker of a missed injection
-STYLES = [dict(colour="cornflowerblue", size=3, missed="v"), dict(colour="darkorange", size=10, missed="^")]
+STYLES = [dict(colour=PIPELINE_COLOURS[0], size=3, missed="v"), dict(colour=PIPELINE_COLOURS[1], size=10, missed="^")]
 # the parameter each class is spread along in the found panel, the first the class has, with its axis label
 PARAMETERS = [("f0", "Central frequency $f_0$ (Hz)"), ("fringe_frequency", "Fringe frequency (Hz)"),
               ("tau", "Duration $\\tau$ (s)")]
