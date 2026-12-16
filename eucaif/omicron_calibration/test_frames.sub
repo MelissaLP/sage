@@ -1,5 +1,7 @@
-# HTCondor: can a job in SAGE's CPU image read real strain frames? (test_frames.py, README.md Section 9.2). From
-# ldas-grid, in a folder with logs/; the frame comes from gw_data_find on the submit host:
+# HTCondor: can a job read real strain frames the way run_chunk.sh runs SAGE, a vanilla job calling apptainer exec
+# on SAGE's CPU image? (test_frames.py, README.md Section 9.2). It runs the check twice: with apptainer's default
+# mounts, then with -B /ceph, the folder the LLO frames are in. From ldas-grid, in a folder with logs/; the frame
+# comes from gw_data_find on the submit host:
 #
 #   frame=$(gw_data_find -o L -t L1_HOFT_C01 -s 1256655618 -e 1256655628 -u file | head -1)
 #   condor_submit frame=$frame ~/sage/eucaif/omicron_calibration/test_frames.sub
@@ -7,14 +9,12 @@
 
 SAGE               = $ENV(HOME)/sage
 
-universe           = container
-container_image    = $(SAGE)/sage_cpu.sif
-
-executable          = /opt/conda/envs/sage/bin/python
+universe           = vanilla
+executable         = /bin/bash
 transfer_executable = False
-arguments           = "test_frames.py $(frame)"
+arguments          = "-c 'for bind in """" ""-B /ceph""; do echo ""== apptainer exec $bind""; apptainer exec $bind --env OMP_NUM_THREADS=1 $(SAGE)/sage_cpu.sif /opt/conda/envs/sage/bin/python test_frames.py $(frame); done'"
 # passed on so the in-job gwdatafind check uses the same server as the submit host
-environment         = "OMP_NUM_THREADS=1 GWDATAFIND_SERVER=$ENV(GWDATAFIND_SERVER) LIGO_DATAFIND_SERVER=$ENV(LIGO_DATAFIND_SERVER)"
+environment        = "GWDATAFIND_SERVER=$ENV(GWDATAFIND_SERVER) LIGO_DATAFIND_SERVER=$ENV(LIGO_DATAFIND_SERVER)"
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
