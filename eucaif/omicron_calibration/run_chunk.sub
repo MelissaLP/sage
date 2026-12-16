@@ -32,8 +32,9 @@ output         = logs/chunk_$(seed).out
 error          = logs/chunk_$(seed).err
 log            = logs/chunks.log
 request_cpus   = 1
-# the test (50 per class, 14 frames of 1024 s) peaked at 4.4-4.9 GB and used 1.7 GB of disk; the images are read in place
-request_memory = 8GB
+# make_injections.py needs about 7 GB for 1024 s frames: 8 GB put chunks on hold at LLO (the test's 4.9 GB peak was
+# HTCondor's sampled reading); 1.7 GB of disk used, and the images are read in place
+request_memory = 16GB
 request_disk   = 4GB
 
 accounting_group      = ligo.dev.o4.detchar.transient.omicron
