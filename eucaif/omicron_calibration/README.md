@@ -1,11 +1,13 @@
 # Calibrating SAGE's glitch SNR against Omicron and sgnax
 
-**Status, 15 December 2026.**
+**Status, 16 December 2026.**
 
 - **Done:** the theory and the ideal-tile model; one Omicron run on Gaussian noise (300 glitches per class); the
-  corrections it gives, in SAGE as the opt-in `omicron_ratio`; the model's predictions for eucaif v2.4's classes.
-- **Running:** the calibration of eucaif v2.4 with Omicron and sgnax on the same frames (14 classes × 1000, Section 12).
-- **To do:** the check of the corrections, and the same calibration in real detector noise.
+  corrections it gives, in SAGE as the opt-in `omicron_ratio`; the model's predictions for eucaif v2.4's classes;
+  run 2, eucaif v2.4 with Omicron and sgnax on the same frames (14 classes × 1000, Section 6.6), and the Gaussian
+  model of the spread around $r$ (Section 6.7).
+- **Running:** run 3, the check of the correction: the same glitches injected at target / $r$ (Section 9.1).
+- **To do:** the same calibration in real detector noise.
 
 **In short.** A glitch catalogue's SNR is Omicron's, the SNR of its loudest tile, $\hat\rho$. SAGE injects glitches
 at an optimal SNR $\rho$. For a loud glitch $\hat\rho = r\rho$, with $r \le 1$ fixed by the glitch's shape. Measured
@@ -419,11 +421,136 @@ The ideal-tile model on the calibration's arch classes as they were before v2.4 
 The simple model of Section 4.1 explains every class to within 0.03. Run 2 repeats this with v2.4's arches
 (12–60 Hz, `harmonic_ratio` 0.6) and with Omicron and sgnax instead of the model.
 
-### 6.6 eucaif v2.4 with Omicron and sgnax (running)
+### 6.6 Run 2: eucaif v2.4 with Omicron and sgnax
 
-Run 2 (Section 2) measures, on the same frames: $r$ for every v2.4 class with Omicron and with sgnax, the two
-pipelines against each other glitch by glitch, and $r$ against the number of arches. Tests with 5 per class ran the
-frames and both searches at Livingston; the full run is one job per chunk (Section 12.3). Results: *to add.*
+Run 2 injects v2.4's 14 classes, 1000 glitches each with $\rho$ log-uniform in 5–200, into L1's O3 Gaussian noise,
+cut at 10 Hz as v2.4 makes them, and runs Omicron and sgnax on the same frames (Section 12.3). $r$ is computed as
+in Section 5 (the mean of the bin medians from $\rho = 12$), for each pipeline; "model" is the ideal tile of
+Section 6.4 (L1) and $\eta$ = Omicron's $r$ / model.
+
+| Class | Omicron $r$ | sgnax $r$ | Model | $\eta$ | Run 1 | Found, Omicron / sgnax (of 1000) |
+|---|---|---|---|---|---|---|
+| SineGaussian | **0.96** | 0.94 | 1.00 | 0.96 | 0.95 | 991 / 990 |
+| GaussianBlip | **0.94** | 0.90 | 0.99 | 0.95 | 0.88 | 974 / 989 |
+| Tomte | **0.89** | 0.87 | 0.97 | 0.92 | 0.92 | 977 / 979 |
+| Ringdown | **0.87** | 0.87 | 0.90 | 0.97 | 0.88 | 972 / 974 |
+| BlipLowFrequency | **0.86** | 0.84 | 0.95 | 0.91 | | 975 / 974 |
+| KoiFish | **0.85** | 0.84 | 0.93 | 0.91 | 0.86 | 970 / 966 |
+| Blip | **0.81** | 0.79 | 0.91 | 0.89 | 0.81 | 967 / 964 |
+| ScatteredLightArch (one arch) | **0.69** | 0.67 | | | | 954 / 989 |
+| ScatteredLightT2 (train of 2) | **0.51** | 0.49 | | | | 995 / 995 |
+| ScatteredLight (v2.4's mix) | **0.51** | 0.49 | | | 0.64 (old arch) | 959 / 972 |
+| WhiteNoiseBurst | **0.50** | 0.49 | 0.50 | 0.99 | 0.51 | 920 / 916 |
+| ScatteredLightH2 (2 harmonics) | **0.47** | 0.45 | | | | 951 / 973 |
+| ScatteredLightT3 (train of 3) | **0.42** | 0.42 | | | | 999 / 1000 |
+| ScatteredLightH3 (3 harmonics) | **0.40** | 0.39 | | | | 959 / 969 |
+
+![Run 2, one row per class](../../docs/_static/omicron_snr/run2_snr.png)
+
+*One row per class. Left: the Q-scan of an example of the class at $\rho = 30$ in white noise. Middle: the recovered
+SNR $\hat\rho$ against the injected $\rho$, each found glitch (Omicron blue, sgnax orange), each pipeline's
+$\hat\rho = r\rho$ (dotted), the bound $\hat\rho = \rho$ (dashed), the band $\rho\pm\sqrt\rho$ of the sgnax paper
+(dotted black) and the threshold. Right: every injection in the plane of $\rho$ and the class's main parameter
+(duration $\tau$, central frequency $f_0$ or fringe frequency), as the sgnax paper's Fig. 4c: dots found, triangles
+missed (down Omicron, up sgnax). `plot_snr.py`.*
+
+- **The short classes behave as run 1 said.** $\eta$ = 0.89–0.97, the same band as run 1 (0.89–1.02), and the same
+  $r$ class by class (Blip 0.81, SineGaussian 0.95–0.96, Ringdown 0.87–0.88). GaussianBlip went from 0.88 to 0.94, as
+  Section 6.2 predicted once its energy below 10 Hz is cut.
+- **sgnax reads 1–5 % below Omicron, on the same trigger.** Glitch by glitch, on the glitches both find above
+  $\rho = 12$, the median of $\hat\rho_\text{sgnax}/\hat\rho_\text{Omicron}$ is 0.95 (GaussianBlip) to 1.01, and for the
+  short classes the two triggers are at the same time (within 50 ms) for every glitch. For the arches they are at the
+  same time for only 67–87 %: in a train or a long arch several tiles are about as loud, and the two pipelines pick
+  different ones, with the same $r$.
+- **v2.4's ScatteredLight is at 0.51**, not the old single arch's 0.64: with Gravity Spy's SNRs, SAGE's ScatteredLight
+  is made about 2 times too faint, as WhiteNoiseBurst. The other classes are 1.05–1.24 times too faint.
+- **Trains follow Section 4.1.** Against one arch (0.69): T2 0.74 ($1/\sqrt2 = 0.71$), T3 0.61 ($1/\sqrt3 = 0.58$), each a
+  little above, as the loudest of several noisy tiles is.
+- **Harmonics lose more than trains** (H2 0.68, H3 0.58 of one arch), unlike the model of Section 6.5, made with the old
+  arches (`harmonic_ratio` 0.2, 18.5–38 Hz) and not v2.4's (0.6, 12–60 Hz). The loudest tile sits on the harmonic in
+  28 % (ScatteredLight), 55 % (H2) and 40 % (H3) of the glitches, so the energy is split between the arches.
+- **Omicron misses some loud glitches that sgnax finds.** 86 injections with $\rho > 20$, all found by sgnax, mostly
+  long ones (ScatteredLightArch 28, GaussianBlip 18 with the longest $\tau$, ScatteredLight 18, H2 11, H3 8). All
+  86 sit at six times in the frames: 240, 480 and 720 s, and 64 s after each, where 8–12 % of the injections are
+  missed. Omicron analyses 124 s chunks every 120 s (overlap 4 s), each in two 64 s segments, so these are the
+  chunks' starts and the first segments' ends; injections every 16 s meet them every 240 s. A glitch longer than the
+  overlap that straddles such a boundary seems to be lost (not yet checked on Omicron's own trigger times). $r$, from
+  the glitches found, is not affected; in real data, where glitches fall at random times, this is of order 1 % of
+  the long glitches.
+
+### 6.7 The spread around $r$: a Gaussian model
+
+$r$ is a median; using it as a correction also needs how far one glitch's $\hat\rho$ can be from $r\rho$.
+
+**The model.** Glitch $i$ has $q_i = \hat\rho_i/\rho_i$ (Section 5). Its loudest tile catches a share $r_i$ of it,
+which depends on its shape (an arch's height, a burst's realisation), and the noise adds $n_i$ with unit variance
+per quadrature (Section 3), so for $\rho_i \gg 1$
+
+$$\hat\rho_i = r_i\rho_i + n_i, \quad n_i \sim N(0, 1) \qquad\Rightarrow\qquad q_i = r_i + \frac{n_i}{\rho_i} .$$
+
+Assume $r_i \sim N(r, s_r^2)$ within a class: $s_r$ is the class's intrinsic spread. The two terms are independent,
+so their variances add:
+
+$$q_i \mid \rho_i \sim N\!\left(r,\; s_r^2 + \frac{1}{\rho_i^2}\right) .$$
+
+The noise term dominates for faint glitches, $s_r$ for loud ones: the spread of $q$ falls as $1/\rho$ down to a floor.
+This is also why the band $\rho\pm\sqrt\rho$ of the sgnax paper is not a $1\sigma$ band of noise: in $\hat\rho$ the noise
+is $\pm1$ at every $\rho$, and what grows with $\rho$ is $s_r\rho$.
+
+**The fit** (`fit_ratio.py`). $r$ is fixed at the class's $r$ above, the number the correction uses; only $s_r$ is
+fitted, by maximum likelihood,
+
+$$\hat s_r = \arg\max_{s_r} \sum_i \ln \phi\!\left(q_i;\; r,\; s_r^2 + \rho_i^{-2}\right),$$
+
+with $\phi(\cdot\,; \mu, \sigma^2)$ the normal density, on the found glitches with $\rho_i \ge 12$ (below, the
+threshold keeps only those noise lifted: Section 5) and $q_i \le 1.5$ (above, the trigger is a neighbouring
+injection's: 75 of ScatteredLightT2's and 64 of T3's with Omicron).
+
+**The tests.** If the model holds, the standardised residuals
+
+$$z_i = \frac{q_i - r}{\sqrt{\hat s_r^2 + \rho_i^{-2}}}$$
+
+are $N(0, 1)$. Their standard deviation tests the width; their shape is tested with Shapiro–Wilk ($W$, 1 for a
+perfect Gaussian, with its $p$: small $p$ rejects) and Anderson–Darling ($A^2$, rejected at 5 % above 0.78; it weighs
+the tails more). Both fit their own mean and scale, so they test the shape only.
+
+| Class | $s_r$ | $s_r/r$ | std of $z$ | $W$ ($p$), Omicron | $A^2$, Omicron | $W$ ($p$), sgnax | $A^2$, sgnax |
+|---|---|---|---|---|---|---|---|
+| SineGaussian | 0.022 | 0.023 | 0.99 | 0.998 (0.6) | 0.26 | 0.997 (0.3) | 0.34 |
+| GaussianBlip | 0.028 | 0.030 | 0.98 | 0.998 (0.5) | 0.24 | 0.994 (0.005) | 1.38 |
+| Tomte | 0.031 | 0.035 | 0.99 | 0.999 (1) | 0.22 | 0.992 (5×10⁻⁴) | 1.27 |
+| Ringdown | 0.018 | 0.021 | 0.97 | 0.998 (0.8) | 0.27 | 0.998 (0.4) | 0.32 |
+| BlipLowFrequency | 0.048 | 0.056 | 0.98 | 0.990 (5×10⁻⁵) | 2.52 | 0.996 (0.03) | 0.92 |
+| KoiFish | 0.081 | 0.095 | 0.99 | 0.968 (7×10⁻¹²) | 9.22 | 0.976 (8×10⁻¹⁰) | 7.14 |
+| Blip | 0.070 | 0.086 | 0.99 | 0.980 (10⁻⁸) | 4.37 | 0.982 (6×10⁻⁸) | 4.11 |
+| ScatteredLightArch | 0.129 | 0.187 | 1.00 | 0.968 (10⁻¹¹) | 3.32 | 0.971 (2×10⁻¹¹) | 8.69 |
+| ScatteredLightT2 | 0.150 | 0.293 | 0.99 | 0.713 (10⁻³²) | 33.3 | 0.977 (10⁻⁹) | 6.50 |
+| ScatteredLight | 0.173 | 0.341 | 0.98 | 0.943 (3×10⁻¹⁶) | 14.7 | 0.928 (10⁻¹⁸) | 17.5 |
+| WhiteNoiseBurst | 0.093 | 0.187 | 0.98 | 0.936 (10⁻¹⁷) | 11.6 | 0.935 (8×10⁻¹⁸) | 12.0 |
+| ScatteredLightH2 | 0.135 | 0.286 | 0.96 | 0.932 (6×10⁻¹⁸) | 20.2 | 0.928 (10⁻¹⁸) | 19.6 |
+| ScatteredLightT3 | 0.123 | 0.290 | 0.99 | 0.649 (10⁻³⁵) | 34.5 | 0.976 (7×10⁻¹⁰) | 6.38 |
+| ScatteredLightH3 | 0.069 | 0.173 | 0.98 | 0.948 (10⁻¹⁵) | 8.37 | 0.951 (3×10⁻¹⁵) | 9.28 |
+
+($s_r$, $s_r/r$ and the standard deviation of $z$ are Omicron's; sgnax's are within 0.01 of them except for T2 and T3,
+0.088 and 0.074, without the neighbours' triggers.)
+
+![Histograms of z per class](../../docs/_static/omicron_snr/run2_ratio_fit.png)
+
+*The standardised residuals $z$ of each class, Omicron (blue) and sgnax (orange), against $N(0, 1)$ (dashed), in
+log scale to show the tails.*
+
+- **The width is right for every class:** $z$ has standard deviation 0.96–1.00, so $s_r^2 + \rho^{-2}$ is the variance
+  of $q$, also where the shape is not Gaussian. For the compact classes the measured spread per bin follows
+  $\sqrt{s_r^2 + \rho^{-2}}$, from about 0.07 at $\rho = 15$ to the floor $s_r$ at 200, so the noise term is
+  confirmed with $\sigma = 1$ and nothing fitted.
+- **The compact classes are Gaussian:** SineGaussian and Ringdown pass both tests with both pipelines, GaussianBlip
+  and Tomte with Omicron. Their $s_r/r$ is 2–4 %: after the correction one glitch's $\hat\rho$ is within a few per
+  cent of the target.
+- **The blips have heavier tails** (KoiFish, Blip: $W$ = 0.97–0.98): a Gaussian of the right width, but more glitches
+  beyond $2\sigma$, likely the ones whose peak falls between tiles.
+- **The arches and WhiteNoiseBurst are skewed to high $q$** ($W$ = 0.93–0.97): most glitches spread over many tiles,
+  a few put more in one. For them the honest spread is the measured 5th–95th percentiles, in `ratio_fit.json`
+  (ScatteredLight 0.33–0.87). Omicron's T2 and T3 fail most because neighbours' triggers below $q = 1.5$ remain.
 
 ## 7. The correction
 
@@ -520,23 +647,26 @@ found and missed, and the errors in SNR, frequency and time.
 
 ## 9. Checks to run
 
-### 9.1 The corrections
+### 9.1 The corrections: run 3
 
-Inject glitches at a *target Omicron SNR* (log-uniform on 5–200), each at the optimal SNR target / r, run Omicron,
-and compare. If the correction is right, Omicron SNR / target is 1 above SNR 12 in every class, at every $\tau$.
-At Livingston:
+Inject each glitch at a *target Omicron SNR* $T$ (log-uniform on 5–200, as Gravity Spy's SNRs would be), at the
+optimal SNR $\rho = T/r$ with $r$ from run 2 (Omicron), and compare what Omicron and sgnax find with $T$. With
+Section 6.7's model, $\hat\rho = r_i \rho + n = (r_i/r)\,T + n$, so
 
-```
-mkdir -p ~/GANs/omicron_check/logs && cp ~/GANs/omicron_calibration/aligo_O3actual_L1.txt ~/GANs/omicron_check/
-cd ~/sage/eucaif/omicron_calibration
-condor_submit run=$HOME/GANs/omicron_check per_class=300 config=eucaif/omicron_calibration/sage_dense_omicron.yaml "options=--f-low 10 --omicron-target" make_injections.sub
-bash launch_omicron.sh ~/GANs/omicron_check
-bash -c 'source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh; conda activate igwn; cd ~/sage; R=~/GANs/omicron_check; python eucaif/omicron_calibration/match_triggers.py --config eucaif/omicron_calibration/sage_dense_omicron.yaml --reference omicron_snr_target $R/injections/injections.csv "$R/omicron/triggers/*/*.h5" --out-dir $R/results && python eucaif/omicron_calibration/plot_fits.py $R/results/calibration.json --matched $R/results/matched.csv --x-label "target Omicron SNR" --out $R/results/fits.png'
-```
+$$\frac{\hat\rho}{T} \sim N\!\left(1,\; \left(\frac{s_r}{r}\right)^2 + \frac{1}{T^2}\right) :$$
 
-The check also tests the model on its own: with `--f-low 10`, GaussianBlip's low group should be gone.
+if the correction is right, the median of $\hat\rho/T$ is 1 above $T \approx 12$ in every class, and its spread is
+$s_r/r$ (2–4 % for the compact classes, 9 % for the blips, 17–34 % for the arches and WhiteNoiseBurst) plus the
+noise term. For the classes that are not Gaussian the median is still 1, and the spread is the 5th–95th percentiles
+of run 2 divided by $r$. sgnax's medians should come out at its $r$/Omicron's, 0.95–1.0.
 
-Results: *to add.* Run 1 used the glitch-frame population; the check should now use v2.4's classes.
+Run 3 uses run 2's seeds and GPS times, so the noise and the glitches' shapes are the same: only their SNRs change,
+which compares the two runs glitch by glitch. The corrected population is `sage_v2_calibration_corrected.yaml`
+(`fit_ratio.py`: run 2's config with each class's `omicron_ratio`); with `target`, `launch_all.sh` injects with
+`make_injections.py --omicron-target` and matches with `match_triggers.py --reference omicron_snr_target`
+(Section 12.4).
+
+Results: *to add.*
 
 ### 9.2 In real noise (planned)
 
@@ -569,14 +699,16 @@ Gaussian value for loud glitches, with more scatter and an upward bias below SNR
    model gives up to 0.9: those glitches are made too loud, but they are rare.
 6. **Simulated shapes and Gaussian noise:** real glitches of a class may have another $r$, and Omicron's spectrum
    estimate in real data adds more (Section 9.2).
-7. **One detector and one spectrum per measurement** (L1, O3). $r$ depends on the spectrum through the whitening, most
+7. **Omicron misses some long glitches at its chunks' boundaries** (Section 6.6), about 9 % of the injections at
+   six times per frame in run 2, all found by sgnax. Untested: Omicron's triggers around those times.
+8. **One detector and one spectrum per measurement** (L1, O3). $r$ depends on the spectrum through the whitening, most
    for glitches with low-frequency energy; the model gives H1 within 0.05 of L1 (Section 6.4).
 
 ## 11. Next
 
-1. Run 2's results: $r$ for v2.4 with Omicron and sgnax, the two compared, and $r$ against the number of arches.
-2. Find run 1's missing quarter (Limitations 1).
-3. The check of the corrections (Section 9.1), with v2.4's classes.
+1. Run 3's results: the check of the correction with v2.4's classes (Section 9.1), against Section 6.7's prediction.
+2. Find run 1's missing quarter (Limitations 1), and Omicron's misses at its chunks' boundaries (Limitations 7).
+3. The model for v2.4's arches (`tile_ratio.py --config sage_v2_calibration.yaml`), for $\eta$ and the harmonics.
 4. Corrections for v2.4 (`omicron_ratio`, opt-in, release v2.5), per glitch for ScatteredLight if Section 4.1 holds.
    Not during trencadis's phase 1: it would change the data between models.
 5. Real noise (Section 9.2).
@@ -704,6 +836,31 @@ $R/results_omicron/matched.csv $R/results_sgnax/matched.csv --pipeline Omicron s
 Then the corrections, measured with the cut: `fit_corrections.py tile_ratio.csv results_omicron/calibration.json
 --calibration-f-low 10 --f-low 10 --out-dir corrections_v24`, with `tile_ratio.py --config sage_v2_calibration.yaml
 --asd eucaif/v2/asd/aligo_O3actual_L1.txt --f-low 10`.
+
+Section 6.6's figure and Section 6.7's fit, from the two `matched.csv` (on a laptop, with SAGE and gwpy; the fit also
+writes the corrected population):
+
+```
+PYTHONPATH=.:eucaif/omicron_calibration python eucaif/omicron_calibration/plot_snr.py \
+    $R/results_omicron/matched.csv $R/results_sgnax/matched.csv --pipeline Omicron sgnax --dpi 120 \
+    --out docs/_static/omicron_snr/run2_snr.png
+python eucaif/omicron_calibration/fit_ratio.py $R/results_omicron/matched.csv $R/results_sgnax/matched.csv \
+    --pipeline Omicron sgnax --out-dir $R/results_fit \
+    --corrected-config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml
+```
+
+### 12.4 Run 3: the check of the correction
+
+The same DAG as run 2 with the corrected population and `target` (Section 9.1), from `~/sage` at Livingston:
+
+```
+mkdir -p ~/GANs/omicron_v24_corrected && cp ~/GANs/omicron_v24/aligo_O3actual_L1.txt ~/GANs/omicron_v24_corrected/
+bash eucaif/omicron_calibration/launch_all.sh ~/GANs/omicron_v24_corrected 1000 20 \
+    eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml target
+```
+
+`results_omicron` and `results_sgnax` then hold $\hat\rho/T$ in place of $\hat\rho/\rho$ (the `optimal_snr` columns of
+`matched.csv` are the targets; the true optimal SNRs are in `true_optimal_snr`).
 
 ## Appendix: Omicron, sgnax and SAGE's Q-transform
 
