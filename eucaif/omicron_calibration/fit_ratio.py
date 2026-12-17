@@ -37,7 +37,7 @@ classes where the Gaussian fails the median is still 1 and the spread is (q05 / 
 The corrected config takes r from the first pipeline given (Omicron: Gravity Spy's SNRs are Omicron's).
 
 Output (``--out-dir``): ratio_fit.json (per pipeline and class: r, s_r, n, the excluded, the tests, the mean and
-standard deviation of z, q05, q95), ratio_fit.png (the histogram of z per class, each pipeline, with N(0, 1)), and with
+standard deviation of z, q05, q95), ratio_fit.png (split violins of z per class, a half per pipeline, with each one's Shapiro-Wilk p), and with
 ``--corrected-config`` the config with an omicron_ratio per class.
 
 Usage, from the SAGE repo root:
@@ -52,6 +52,7 @@ import re
 from pathlib import Path
 
 import matplotlib
+import matplotlib.patches
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # after choosing the backend
@@ -63,7 +64,7 @@ from scipy import optimize, stats
 
 DEFAULT_CONFIG = "eucaif/omicron_calibration/sage_v2_calibration.yaml"  # run 2's population
 Q_MAX = 1.5  # above it the matched trigger is a neighbouring injection's, not the glitch's
-COLUMNS = 4
+Z_LIMIT = 5.0  # the violins clip z here: a few neighbours' triggers lie far beyond
 
 
 def class_ratio(rows: pd.DataFrame) -> float:
@@ -108,33 +109,52 @@ def fit_class(rows: pd.DataFrame) -> tuple:
     return fit, z
 
 
-def histogram_panel(axis, name: str, residuals: list, fits: list, labels: list) -> None:
-    """Draw one class: the histogram of z of each pipeline, N(0, 1), and each pipeline's W and p as a legend."""
-    edges = np.linspace(-5, 5, 41)
-    centres = np.linspace(-5, 5, 200)
-    axis.plot(centres, stats.norm.pdf(centres), color=INK, lw=1, ls="--", label="$N(0, 1)$")
-    for z, fit, label, colour in zip(residuals, fits, labels, PIPELINE_COLOURS):
-        axis.hist(np.clip(z, edges[0], edges[-1]), bins=edges, density=True, histtype="step", color=colour, lw=1.4,
-                  label=f"{label}: $W$ = {fit['shapiro_w']:.3f}, $p$ = {fit['shapiro_p']:.1g}")
-    axis.set(xlim=(edges[0], edges[-1]), yscale="log", ylim=(1e-3, 30))  # room above for the legend
-    axis.legend(loc="upper left", fontsize=7, handlelength=1.5)
-    axis.set_title(name, fontsize=9, loc="left")
+def format_p(p_value: float) -> str:
+    """Return a p-value short enough to print above a violin: two decimals, or its order of magnitude."""
+    if p_value >= 0.01:
+        return f"{p_value:.2f}"
+    return f"$<10^{{{math.ceil(math.log10(p_value))}}}$"
+
+
+def half_violin(axis, z: np.ndarray, position: float, side: int, colour: str) -> None:
+    """Draw z's density as half a violin, left (side -1) or right (+1) of position, with its 16, 50, 84 % ticks."""
+    clipped = np.clip(z, -Z_LIMIT, Z_LIMIT)
+    body = axis.violinplot([clipped], positions=[position], widths=0.85, showextrema=False)["bodies"][0]
+    vertices = body.get_paths()[0].vertices
+    vertices[:, 0] = np.minimum(vertices[:, 0], position) if side < 0 else np.maximum(vertices[:, 0], position)
+    body.set(facecolor=colour, edgecolor=colour, alpha=0.55, linewidth=0.8)
+    for level, width in ((16, 0.6), (50, 1.4), (84, 0.6)):  # for N(0, 1): -1, 0, +1
+        value = np.percentile(clipped, level)
+        axis.plot([position, position + side * 0.32], [value, value], color=INK, lw=width)
 
 
 def figure(path: Path, names: list, residuals: dict, fits: dict, labels: list) -> None:
-    """Write the histograms of z, one panel per class."""
+    """Write split violins of z per class (one half per pipeline) with each pipeline's Shapiro-Wilk p above."""
     plt.rcParams.update(SCIENCE_STYLE)
-    rows = math.ceil(len(names) / COLUMNS)
-    fig, axes = plt.subplots(rows, COLUMNS, figsize=(13, 2.8 * rows), squeeze=False, sharex=True)
-    for axis, name in zip(axes.flat, names):
-        histogram_panel(axis, name, [residuals[label][name] for label in labels],
-                        [fits[label][name] for label in labels], labels)
-    for axis in axes.flat[len(names):]:
-        axis.set_visible(False)
-    for axis in axes[:, 0]:
-        axis.set_ylabel("Density")
-    for axis in axes[-1]:
-        axis.set_xlabel("Standardised residual $z$ (clipped at $\\pm 5$)")
+    fig, axis = plt.subplots(figsize=(13, 4.6))
+    for level, style in ((0, "--"), (-1, ":"), (1, ":"), (-2, ":"), (2, ":")):  # N(0, 1)'s median, 1 and 2 sigma
+        axis.axhline(level, color=INK if level == 0 else "#999999", lw=0.7, ls=style, zorder=0)
+    for position, name in enumerate(names):
+        for number, label in enumerate(labels[:2]):
+            side = -1 if number == 0 else 1
+            half_violin(axis, residuals[label][name], position, side, PIPELINE_COLOURS[number])
+            axis.text(position, Z_LIMIT + 1.0 - 0.6 * number, format_p(fits[label][name]["shapiro_p"]),
+                      ha="center", va="bottom", fontsize=7)
+    axis.set_xticks(range(len(names)), names, rotation=35, ha="right")
+    axis.tick_params(axis="x", which="minor", bottom=False, top=False)
+    for number, label in enumerate(labels[:2]):  # one row of p-values per pipeline, named left of the axes
+        axis.text(-0.65, Z_LIMIT + 1.0 - 0.6 * number, f"{label} $p$", ha="right", va="bottom", fontsize=7)
+    axis.set_yticks(np.arange(-4, 5, 2))  # none up in the rows of p-values
+    axis.set(xlim=(-0.6, len(names) - 0.4), ylim=(-Z_LIMIT - 0.3, Z_LIMIT + 1.6),
+             ylabel=f"Standardised residual $z$ (clipped at $\\pm{Z_LIMIT:g}$)")
+    handles = [matplotlib.patches.Patch(color=colour, alpha=0.55, label=f"{label} (left)" if number == 0 else
+                                        f"{label} (right)")
+               for number, (label, colour) in enumerate(zip(labels, PIPELINE_COLOURS))]
+    handles += [plt.Line2D([], [], color=INK, lw=1.4, label="Median; 16th, 84th percentiles (thin)"),
+                plt.Line2D([], [], color=INK, lw=0.7, ls="--", label="$N(0, 1)$: 0, and $\\pm1$, $\\pm2$ (dotted)")]
+    axis.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=4, fontsize=8)
+    axis.text(1.0, 1.0, "Top rows: Shapiro-Wilk $p$ of each pipeline", transform=axis.transAxes, ha="right",
+              va="bottom", fontsize=7)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
 

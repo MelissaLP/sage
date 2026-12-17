@@ -510,34 +510,39 @@ injection's: 75 of ScatteredLightT2's and 64 of T3's with Omicron).
 
 $$z_i = \frac{q_i - r}{\sqrt{\hat s_r^2 + \rho_i^{-2}}}$$
 
-are $N(0, 1)$. Their standard deviation tests the width; their shape is tested with Shapiro–Wilk ($W$, 1 for a
-perfect Gaussian, with its $p$: small $p$ rejects) and Anderson–Darling ($A^2$, rejected at 5 % above 0.78; it weighs
-the tails more). Both fit their own mean and scale, so they test the shape only.
+are $N(0, 1)$. Their standard deviation tests the width; their shape is tested with Shapiro–Wilk and
+Anderson–Darling, which both fit their own mean and scale, so they test the shape only. Shapiro–Wilk's statistic
+$W$ compares the ordered $z_i$ with the values a Gaussian sample would have (1 for a perfect Gaussian); we quote its
+$p$-value, the probability of a $W$ this low if $z$ were Gaussian, because $W$ alone has no scale (0.98 is a clear
+rejection for 900 glitches, not for 30): $p < 0.05$ rejects. Anderson–Darling's $A^2$ weighs the tails more, and
+rejects at 5 % above 0.78.
 
-| Class | $s_r$ | $s_r/r$ | std of $z$ | $W$ ($p$), Omicron | $A^2$, Omicron | $W$ ($p$), sgnax | $A^2$, sgnax |
+| Class | $s_r$ | $s_r/r$ | std of $z$ | Shapiro–Wilk $p$, Omicron | $A^2$, Omicron | Shapiro–Wilk $p$, sgnax | $A^2$, sgnax |
 |---|---|---|---|---|---|---|---|
-| SineGaussian | 0.022 | 0.023 | 0.99 | 0.998 (0.6) | 0.26 | 0.997 (0.3) | 0.34 |
-| GaussianBlip | 0.028 | 0.030 | 0.98 | 0.998 (0.5) | 0.24 | 0.994 (0.005) | 1.38 |
-| Tomte | 0.031 | 0.035 | 0.99 | 0.999 (1) | 0.22 | 0.992 (5×10⁻⁴) | 1.27 |
-| Ringdown | 0.018 | 0.021 | 0.97 | 0.998 (0.8) | 0.27 | 0.998 (0.4) | 0.32 |
-| BlipLowFrequency | 0.048 | 0.056 | 0.98 | 0.990 (5×10⁻⁵) | 2.52 | 0.996 (0.03) | 0.92 |
-| KoiFish | 0.081 | 0.095 | 0.99 | 0.968 (7×10⁻¹²) | 9.22 | 0.976 (8×10⁻¹⁰) | 7.14 |
-| Blip | 0.070 | 0.086 | 0.99 | 0.980 (10⁻⁸) | 4.37 | 0.982 (6×10⁻⁸) | 4.11 |
-| ScatteredLightArch | 0.129 | 0.187 | 1.00 | 0.968 (10⁻¹¹) | 3.32 | 0.971 (2×10⁻¹¹) | 8.69 |
-| ScatteredLightT2 | 0.150 | 0.293 | 0.99 | 0.713 (10⁻³²) | 33.3 | 0.977 (10⁻⁹) | 6.50 |
-| ScatteredLight | 0.173 | 0.341 | 0.98 | 0.943 (3×10⁻¹⁶) | 14.7 | 0.928 (10⁻¹⁸) | 17.5 |
-| WhiteNoiseBurst | 0.093 | 0.187 | 0.98 | 0.936 (10⁻¹⁷) | 11.6 | 0.935 (8×10⁻¹⁸) | 12.0 |
-| ScatteredLightH2 | 0.135 | 0.286 | 0.96 | 0.932 (6×10⁻¹⁸) | 20.2 | 0.928 (10⁻¹⁸) | 19.6 |
-| ScatteredLightT3 | 0.123 | 0.290 | 0.99 | 0.649 (10⁻³⁵) | 34.5 | 0.976 (7×10⁻¹⁰) | 6.38 |
-| ScatteredLightH3 | 0.069 | 0.173 | 0.98 | 0.948 (10⁻¹⁵) | 8.37 | 0.951 (3×10⁻¹⁵) | 9.28 |
+| SineGaussian | 0.022 | 0.023 | 0.99 | 0.62 | 0.26 | 0.25 | 0.34 |
+| GaussianBlip | 0.028 | 0.030 | 0.98 | 0.47 | 0.24 | 0.005 | 1.38 |
+| Tomte | 0.031 | 0.035 | 0.99 | 0.98 | 0.22 | 5×10⁻⁴ | 1.27 |
+| Ringdown | 0.018 | 0.021 | 0.97 | 0.77 | 0.27 | 0.42 | 0.32 |
+| BlipLowFrequency | 0.048 | 0.056 | 0.98 | 5×10⁻⁵ | 2.52 | 0.03 | 0.92 |
+| KoiFish | 0.081 | 0.095 | 0.99 | 7×10⁻¹² | 9.22 | 8×10⁻¹⁰ | 7.14 |
+| Blip | 0.070 | 0.086 | 0.99 | 10⁻⁸ | 4.37 | 6×10⁻⁸ | 4.11 |
+| ScatteredLightArch | 0.129 | 0.187 | 1.00 | 10⁻¹¹ | 3.32 | 2×10⁻¹¹ | 8.69 |
+| ScatteredLightT2 | 0.150 | 0.293 | 0.99 | 10⁻³² | 33.3 | 10⁻⁹ | 6.50 |
+| ScatteredLight | 0.173 | 0.341 | 0.98 | 3×10⁻¹⁶ | 14.7 | 10⁻¹⁸ | 17.5 |
+| WhiteNoiseBurst | 0.093 | 0.187 | 0.98 | 10⁻¹⁷ | 11.6 | 8×10⁻¹⁸ | 12.0 |
+| ScatteredLightH2 | 0.135 | 0.286 | 0.96 | 6×10⁻¹⁸ | 20.2 | 10⁻¹⁸ | 19.6 |
+| ScatteredLightT3 | 0.123 | 0.290 | 0.99 | 10⁻³⁵ | 34.5 | 7×10⁻¹⁰ | 6.38 |
+| ScatteredLightH3 | 0.069 | 0.173 | 0.98 | 10⁻¹⁵ | 8.37 | 3×10⁻¹⁵ | 9.28 |
 
 ($s_r$, $s_r/r$ and the standard deviation of $z$ are Omicron's; sgnax's are within 0.01 of them except for T2 and T3,
 0.088 and 0.074, without the neighbours' triggers.)
 
-![Histograms of z per class](../../docs/_static/omicron_snr/run2_ratio_fit.png)
+![Violins of z per class](../../docs/_static/omicron_snr/run2_ratio_fit.png)
 
-*The standardised residuals $z$ of each class, Omicron (blue) and sgnax (orange), against $N(0, 1)$ (dashed), in
-log scale to show the tails.*
+*The standardised residuals $z$ of each class as split violins, Omicron left (blue) and sgnax right (orange), with
+each half's median (thick) and 16th and 84th percentiles (thin); for $N(0, 1)$ these are 0 and $\pm1$ (the grey
+lines, with $\pm2$). Above: each pipeline's Shapiro–Wilk $p$. $z$ is clipped at $\pm5$: Omicron's long tails of T2
+and T3 are the neighbours' triggers.*
 
 - **The width is right for every class:** $z$ has standard deviation 0.96–1.00, so $s_r^2 + \rho^{-2}$ is the variance
   of $q$, also where the shape is not Gaussian. For the compact classes the measured spread per bin follows
@@ -546,9 +551,10 @@ log scale to show the tails.*
 - **The compact classes are Gaussian:** SineGaussian and Ringdown pass both tests with both pipelines, GaussianBlip
   and Tomte with Omicron. Their $s_r/r$ is 2–4 %: after the correction one glitch's $\hat\rho$ is within a few per
   cent of the target.
-- **The blips have heavier tails** (KoiFish, Blip: $W$ = 0.97–0.98): a Gaussian of the right width, but more glitches
+- **The blips have heavier tails** (KoiFish, Blip: $p < 10^{-7}$): a Gaussian of the right width, but more glitches
   beyond $2\sigma$, likely the ones whose peak falls between tiles.
-- **The arches and WhiteNoiseBurst are skewed to high $q$** ($W$ = 0.93–0.97): most glitches spread over many tiles,
+- **The arches and WhiteNoiseBurst are skewed to high $q$** ($p < 10^{-10}$: the median sits below the middle of
+  the 16–84 % range): most glitches spread over many tiles,
   a few put more in one. For them the honest spread is the measured 5th–95th percentiles, in `ratio_fit.json`
   (ScatteredLight 0.33–0.87). Omicron's T2 and T3 fail most because neighbours' triggers below $q = 1.5$ remain.
 
