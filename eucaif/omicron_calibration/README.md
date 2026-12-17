@@ -55,23 +55,150 @@ scale, glitch by glitch.
 
 ## 2. The data
 
-**Run 1 (December 2026), Gaussian noise, Omicron only.** The 8 classes of the glitch-frame population
-(`eucaif/glitch_frames/sage_analytic_glitches_dense.yaml` at SAGE commit `5e78c54`, untagged): Blip, Tomte and
-KoiFish (Antiglitch), ScatteredLight (one ArchEnemy arch, fringe frequency 20–80 Hz), Ringdown, GaussianBlip,
-WhiteNoiseBurst and SineGaussian. 300 per class, optimal SNR log-uniform on 5–200, injected as strain (as since
-`eucaif-dataset-v2.3`) into Gaussian noise coloured by L1's O3 spectrum (LIGO-T2000012), **without** a low-frequency
-cut. Frames of 1024 s at 16384 Hz, one injection every 16 s, channel `L1:SAGE-INJ_STRAIN`.
+This section describes run 2, the calibration of eucaif v2.4 (data tag `eucaif-dataset-v2.4`). Omicron and sgnax
+analyse the same frames, so the two pipelines can be compared glitch by glitch. EuCAIF v2 is SAGE's benchmark dataset.
+It is made of 4 s windows of H1 and L1 noise, half of which contain a BBH signal, and its glitches follow the rates and
+SNR distributions of Gravity Spy's O3a catalogue. Version 2.4 colours the noise with the measured O3 spectra and cuts
+every glitch below 10 Hz (`eucaif/v2/README.md`). Run 3 (Section 9.1) injects exactly the same glitches, and only
+their SNRs are different.
 
-**Run 2 (running), eucaif v2.4, Omicron and sgnax.** The data tag is `eucaif-dataset-v2.4`. EuCAIF v2 is SAGE's
-benchmark dataset: 4 s windows (a 2 s frame and 1 s each side) of H1 and L1 noise, half with a BBH signal, with
-glitches drawn from Gravity Spy O3a's rates and SNR distributions, and the whitened glitches stored as targets.
-v2.4 uses the measured O3 noise of H1 and L1 (LIGO-T2000012, zero below 10 Hz); whitening, glitch cut and
-Q-transforms from 10 Hz; and ScatteredLight as the full stack of harmonics from the fundamental (12–60 Hz) with
-trains of arches (`eucaif/v2/README.md`). The calibration injects v2.4's 8 classes exactly
-(`sage_v2_calibration.yaml`; `tests/test_eucaif_v2.py` checks they are still v2's), plus 6 calibration-only classes:
-SineGaussian (the reference, itself a tile) and ScatteredLight with a fixed number of arches (one arch, 2 or 3
-harmonics, trains of 2 or 3), to measure how $r$ falls with the number of arches. L1's O3 noise, glitches cut at
-10 Hz before their SNR is set, as v2.4 does. 1000 per class, in 20 chunks with their own seeds (Section 12).
+### 2.1 How we inject
+
+The frames are made by `make_injections.py`, which adds the glitches with `GlitchPopulation.apply`, the same code
+that builds v2.4. The steps are the following.
+
+1. **The noise.** The noise is stationary and Gaussian, and its one-sided power spectral density is L1's measured O3
+   spectrum, $S_n(f) = \mathrm{ASD}(f)^2$ (LIGO-T2000012, `aligo_O3actual_L1.txt`). SAGE interpolates the ASD in
+   log and sets it to zero below 10 Hz, as for v2's noise. The data are sampled at $f_s$ = 16384 Hz, Omicron's
+   production rate, and written in frames of 1024 s separated by 64 s without data. The noise of each frame is drawn
+   independently, with the seed `seed × 100003 + frame`. This way no frame boundary falls inside continuous data,
+   which matters because pyomicron analyses each frame as its own segment.
+2. **The injection times.** A glitch is injected every 16 s, from 96 s to 928 s into each frame, which gives 53
+   slots per frame. The 14 classes are interleaved (Blip, Tomte, ..., ScatteredLightT3, then Blip again), so every
+   frame holds all classes and a problem in one frame cannot bias a single class. The 16 s spacing keeps neighbouring
+   glitches apart, and the 96 s margins keep them away from the frame's ends, where Omicron's analysis is padded.
+   A chunk of 50 glitches per class (700 glitches) fills 14 frames, and chunk $i$ starts at GPS time
+   $1.4\times10^9 + i\times10^6$.
+3. **The shape.** Each class has a generator (Section 2.2) that draws a strain shape $h(t)$ in an array of the
+   class's duration $D$, with the glitch centred at $t_c = D/2$. The array is multiplied by a Tukey window with
+   $\alpha$ = 0.1 so that it starts and ends at zero, and it is placed so that $t_c$ falls on the injection time. The
+   amplitude of $h$ is irrelevant at this stage, because the next step fixes it.
+4. **The band limit and the SNR.** Let $\tilde h(f)$ be the Fourier transform of the shape. Every frequency below
+   $f_\text{low}$ = 10 Hz is removed with a sharp cut, as v2.4 does with `glitch_f_low`. The optimal SNR of what
+   remains is
+
+   $$\rho_0^2 = 4\int_{f_\text{low}}^{f_s/2} \frac{|\tilde h(f)|^2}{S_n(f)}\, df ,$$
+
+   which is the SNR a filter matched exactly to this glitch would give in this noise. The shape is then scaled by
+   $\rho/\rho_0$, with $\rho$ the SNR drawn in step 5, so the strain added to the noise is
+
+   $$h_\text{inj}(t) = \frac{\rho}{\rho_0}\,\mathcal F^{-1}\!\left[\tilde h(f)\,\Theta(f - f_\text{low})\right](t) ,$$
+
+   where $\Theta$ is the Heaviside step function. Only the part of the glitch above 10 Hz is injected, and the SNR
+   counts only that part, which is also the band Omicron searches. This is the meaning of $\rho$ everywhere in these
+   notes.
+5. **The SNRs.** The SNR is drawn log-uniformly between 5 and 200, that is $\ln\rho \sim U(\ln 5, \ln 200)$, so
+   that its density is $p(\rho) \propto 1/\rho$ and every factor of SNR holds the same number of glitches. This
+   replaces the class's own distribution from Gravity Spy (the power law `snr_index`, and KoiFish's range 20–1000),
+   because a calibration needs every SNR to be equally well covered. In run 3 the drawn number is instead the target
+   Omicron SNR $T$, and the glitch is injected at $\rho = T/r$, with $r$ the class's ratio measured in run 2.
+6. **The records.** `injections.csv` stores, for every glitch, its GPS time, its class, $\rho$ and all the parameters
+   drawn for its shape. The frames themselves are not kept, because the seeds and the SAGE commit reproduce them
+   exactly (Section 12.3).
+
+### 2.2 What we inject: one shape per class
+
+In every equation below, $t$ is the time measured from the glitch's centre, so $t = 0$ is the injection time. We
+write $U(a, b)$ for a uniform distribution and $\log U(a, b)$ for a log-uniform one. The shapes are implemented in
+`sage/data/noise/analytic_glitches.py`, and the ranges are those of `sage_v2_calibration.yaml`. For Ringdown and
+SineGaussian, the decay time is given by the quality factor $Q$ through $\tau = Q/(\sqrt2\,\pi f_0)$, McGAN's
+convention.
+
+**v2.4's eight classes**, which are made exactly as in the dataset:
+
+- **Blip** (Antiglitch model, array of $D$ = 0.5 s). Antiglitch defines the glitch in frequency, as a Gaussian bump
+  in $\ln f$ centred on the central frequency $f_0$. The parameter $b$ (`gbw`) is an inverse bandwidth: a larger $b$
+  gives a narrower spectrum and therefore a longer glitch. In time the shape is
+
+  $$h(t) \propto \int_0^\infty \exp\!\left[-\frac{b}{2}\ln^2\!\left(\frac{f}{f_0}\right)\right] \cos(2\pi f t +
+  \varphi)\, df ,$$
+
+  with $f_0 \sim \log U(12, 260)$ Hz and $b \sim \log U(0.29, 4.2)$. The phase $\varphi$ is 0 or $\pi$, which only
+  chooses the sign of the glitch.
+- **Tomte** (Antiglitch model, $D$ = 1 s). Tomte has the same shape as Blip, but it sits lower in frequency and has
+  a narrower spectrum, so it lasts longer: $f_0 \sim \log U(12, 26)$ Hz and $b \sim \log U(1.4, 7.0)$. Its phase is
+  always $\varphi = \pi$.
+- **BlipLowFrequency** (Antiglitch model, $D$ = 0.5 s). It also has the Blip shape, with
+  $f_0 \sim \log U(12, 48)$ Hz, $b \sim \log U(0.61, 6.4)$ and $\varphi$ equal to 0 or $\pi$.
+- **KoiFish** (Antiglitch model, $D$ = 0.5 s). It has the Blip shape as well, with $f_0 \sim \log U(10, 168)$ Hz
+  and $b \sim \log U(0.31, 7.5)$. Its phase is drawn uniformly, $\varphi \sim U(0, 2\pi)$.
+- **ScatteredLight** (ArchEnemy model, $D$ = 3.6 s). Light scattered off a surface that moves back and forth acquires
+  a phase that is itself a sine of time. Over half a period $T$ of the motion, the instantaneous frequency of the
+  resulting signal is $f(t) = f_f\cos(\pi t/T)$ for $-T/2 \le t \le T/2$. It rises from zero to the fringe frequency
+  $f_f$ and falls back, which draws the arch seen in a Q-scan. Light scattered $k$ times picks up $k$ times the
+  phase and draws a harmonic arch at $k f_f$. The shape is
+
+  $$h(t) = w(t) \sum_{k=1}^{K} a^{k-1} \sin\!\left[2kTf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_k\right] ,$$
+
+  where $w$ is a Tukey window with $\alpha$ = 0.2 over each arch. The parameters are $f_f \sim U(12, 60)$ Hz,
+  $T \sim U(1.8, 3.5)$ s and $\varphi_k \sim U(0, 2\pi)$, and each harmonic's strain is $a$ = 0.6 times the
+  previous one. The number of harmonics $K$ is 1, 2, 3 or 4, with probabilities 0.4, 0.3, 0.2 and 0.1. A train of
+  $M$ arches is the same phase continued over $M$ half periods, so its arches follow one another every $T$. $M$ is
+  1, 2 or 3, with probabilities 0.71, 0.17 and 0.12, as measured by ArchEnemy in O3b. One arch of the train, chosen
+  at random, is centred at $t = 0$, and the train is cut at the edges of the 3.6 s array, as Gravity Spy's window
+  would cut it.
+- **Ringdown** (McGAN model, $D$ = 1 s). A ringdown is a sinusoid that starts at $t = 0$ and decays exponentially:
+
+  $$h(t) = \Theta(t)\, e^{-t/\tau} \sin(2\pi f_0 t + \varphi) ,$$
+
+  with $f_0 \sim U(70, 250)$ Hz, $Q \sim U(9, 20)$ and $\varphi \sim U(0, 2\pi)$.
+- **WhiteNoiseBurst** (McGAN model, $D$ = 1 s). A burst is Gaussian white noise $n(t)$, filtered by a band-pass
+  Butterworth filter $B$ of 5th order between 70 and 250 Hz, and multiplied by a Gaussian envelope:
+
+  $$h(t) = e^{-t^2/\tau}\,(B * n)(t) ,$$
+
+  with $\tau \sim U(10^{-4}, 10^{-2})$ s². In McGAN's convention $\tau$ has units of s², so the envelope's standard
+  deviation is $\sqrt{\tau/2}$, between 7 and 71 ms. Each burst is a different realisation of the noise.
+- **GaussianBlip** (McGAN model, $D$ = 1 s). It is a single Gaussian pulse,
+
+  $$h(t) = e^{-t^2/\tau^2} ,$$
+
+  with $\tau \sim U(0.01, 0.032)$ s. Its spectrum, $\propto e^{-(\pi f\tau)^2}$, is centred on 0 Hz, so a long pulse
+  has almost no energy above 10 Hz. After the cut, it would be scaled up into a ringing line just above 10 Hz rather
+  than a blip. For this reason the upper bound of $\tau$ is capped at $1/(\pi f_\text{low})$ = 32 ms, where the
+  spectrum at 10 Hz has fallen to $1/e$ of its peak, instead of McGAN's 50 ms.
+
+**Six classes that exist only for the calibration:**
+
+- **SineGaussian** (McGAN model, $D$ = 1 s). It is a sinusoid under a Gaussian envelope,
+
+  $$h(t) = e^{-t^2/\tau^2} \sin(2\pi f_0 t + \varphi) ,$$
+
+  with $f_0 \sim U(70, 250)$ Hz, $Q \sim U(3, 20)$ and $\varphi \sim U(0, 2\pi)$. It is the reference class, because
+  its shape is close to one of Omicron's tiles, so it measures how far even the best case is from $r = 1$.
+- **ScatteredLightArch** ($D$ = 3.6 s). It is a single arch, the ScatteredLight shape with $K = 1$ and $M = 1$:
+
+  $$h(t) = w(t)\sin\!\left[2Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi\right] .$$
+
+- **ScatteredLightH2** ($D$ = 3.6 s). It is an arch together with its second harmonic ($K = 2$, $M = 1$):
+
+  $$h(t) = w(t)\left\{\sin\!\left[2Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_1\right] + 0.6\,
+  \sin\!\left[4Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_2\right]\right\} .$$
+
+- **ScatteredLightH3** ($D$ = 3.6 s). It has three harmonics ($K = 3$, $M = 1$), whose strains are weighted by 1,
+  0.6 and 0.36.
+- **ScatteredLightT2** ($D$ = 7.1 s). It is a train of two arches ($K = 1$, $M = 2$): the phase
+  $2Tf_f\sin(\pi t/T)$ continues over $2T$, and the Tukey taper is applied only at the two ends of the train. The
+  whole train fits in the array and is centred at $t = 0$, so the injection time falls between the two arches.
+- **ScatteredLightT3** ($D$ = 10.6 s). It is a train of three arches ($K = 1$, $M = 3$), centred on the middle arch.
+
+The classes with a fixed number of arches measure how $r$ falls when the energy is shared between several arches
+(Section 4.1). `tests/test_eucaif_v2.py` checks that the eight v2.4 classes in `sage_v2_calibration.yaml` are still
+identical to v2's.
+
+**Run 1** (Section 6.1) was the first test. It used Omicron alone, on 8 classes of the earlier glitch-frame
+population (`eucaif/glitch_frames/sage_analytic_glitches_dense.yaml`, SAGE commit `5e78c54`), with 300 glitches per
+class. Its noise and injection were the same as above, except that the glitches were not cut at 10 Hz.
 
 ## 3. What Omicron measures
 
