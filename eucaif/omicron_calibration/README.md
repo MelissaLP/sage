@@ -92,7 +92,7 @@ that builds v2.4. The steps are the following.
    which is the SNR a filter matched exactly to this glitch would give in this noise. The shape is then scaled by
    $\rho/\rho_0$, with $\rho$ the SNR drawn in step 5, so the strain added to the noise is
 
-   $$h_\text{inj}(t) = \frac{\rho}{\rho_0}\,\mathcal F^{-1}\!\left[\tilde h(f)\,\Theta(f - f_\text{low})\right](t) ,$$
+   $$h_\text{inj}(t) = \frac{\rho}{\rho_0}\,\mathcal F^{-1}\left[\tilde h(f)\,\Theta(f - f_\text{low})\right](t) ,$$
 
    where $\Theta$ is the Heaviside step function. Only the part of the glitch above 10 Hz is injected, and the SNR
    counts only that part, which is also the band Omicron searches. This is the meaning of $\rho$ everywhere in these
@@ -114,14 +114,18 @@ write $U(a, b)$ for a uniform distribution and $\log U(a, b)$ for a log-uniform 
 SineGaussian, the decay time is given by the quality factor $Q$ through $\tau = Q/(\sqrt2\,\pi f_0)$, McGAN's
 convention.
 
-**v2.4's eight classes**, which are made exactly as in the dataset:
+The list holds all 14 classes. The eight in plain text are v2.4's benchmark classes, made exactly as in the dataset,
+and `tests/test_eucaif_v2.py` checks that they are still identical to v2's. The six in *italics* exist only for the
+calibration. Five of these are ScatteredLight with a fixed number of arches. v2.4's ScatteredLight mixes one to four
+harmonics and trains of one to three arches, so its $r$ is an average over these configurations. Measuring each
+configuration on its own tells us how $r$ falls as the energy is shared between arches (Section 4.1), which is what
+we need to build a calibrated scattered-light class for the SAGE benchmark.
 
 - **Blip** (Antiglitch model, array of $D$ = 0.5 s). Antiglitch defines the glitch in frequency, as a Gaussian bump
   in $\ln f$ centred on the central frequency $f_0$. The parameter $b$ (`gbw`) is an inverse bandwidth: a larger $b$
   gives a narrower spectrum and therefore a longer glitch. In time the shape is
 
-  $$h(t) \propto \int_0^\infty \exp\!\left[-\frac{b}{2}\ln^2\!\left(\frac{f}{f_0}\right)\right] \cos(2\pi f t +
-  \varphi)\, df ,$$
+  $$h(t) \propto \int_0^\infty \exp\left[-\frac{b}{2}\ln^2\left(\frac{f}{f_0}\right)\right] \cos(2\pi f t + \varphi)\, df ,$$
 
   with $f_0 \sim \log U(12, 260)$ Hz and $b \sim \log U(0.29, 4.2)$. The phase $\varphi$ is 0 or $\pi$, which only
   chooses the sign of the glitch.
@@ -132,21 +136,6 @@ convention.
   $f_0 \sim \log U(12, 48)$ Hz, $b \sim \log U(0.61, 6.4)$ and $\varphi$ equal to 0 or $\pi$.
 - **KoiFish** (Antiglitch model, $D$ = 0.5 s). It has the Blip shape as well, with $f_0 \sim \log U(10, 168)$ Hz
   and $b \sim \log U(0.31, 7.5)$. Its phase is drawn uniformly, $\varphi \sim U(0, 2\pi)$.
-- **ScatteredLight** (ArchEnemy model, $D$ = 3.6 s). Light scattered off a surface that moves back and forth acquires
-  a phase that is itself a sine of time. Over half a period $T$ of the motion, the instantaneous frequency of the
-  resulting signal is $f(t) = f_f\cos(\pi t/T)$ for $-T/2 \le t \le T/2$. It rises from zero to the fringe frequency
-  $f_f$ and falls back, which draws the arch seen in a Q-scan. Light scattered $k$ times picks up $k$ times the
-  phase and draws a harmonic arch at $k f_f$. The shape is
-
-  $$h(t) = w(t) \sum_{k=1}^{K} a^{k-1} \sin\!\left[2kTf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_k\right] ,$$
-
-  where $w$ is a Tukey window with $\alpha$ = 0.2 over each arch. The parameters are $f_f \sim U(12, 60)$ Hz,
-  $T \sim U(1.8, 3.5)$ s and $\varphi_k \sim U(0, 2\pi)$, and each harmonic's strain is $a$ = 0.6 times the
-  previous one. The number of harmonics $K$ is 1, 2, 3 or 4, with probabilities 0.4, 0.3, 0.2 and 0.1. A train of
-  $M$ arches is the same phase continued over $M$ half periods, so its arches follow one another every $T$. $M$ is
-  1, 2 or 3, with probabilities 0.71, 0.17 and 0.12, as measured by ArchEnemy in O3b. One arch of the train, chosen
-  at random, is centred at $t = 0$, and the train is cut at the edges of the 3.6 s array, as Gravity Spy's window
-  would cut it.
 - **Ringdown** (McGAN model, $D$ = 1 s). A ringdown is a sinusoid that starts at $t = 0$ and decays exponentially:
 
   $$h(t) = \Theta(t)\, e^{-t/\tau} \sin(2\pi f_0 t + \varphi) ,$$
@@ -167,30 +156,41 @@ convention.
   has almost no energy above 10 Hz. After the cut, it would be scaled up into a ringing line just above 10 Hz rather
   than a blip. For this reason the upper bound of $\tau$ is capped at $1/(\pi f_\text{low})$ = 32 ms, where the
   spectrum at 10 Hz has fallen to $1/e$ of its peak, instead of McGAN's 50 ms.
-
-**Six classes that exist only for the calibration:**
-
-- **SineGaussian** (McGAN model, $D$ = 1 s). It is a sinusoid under a Gaussian envelope,
+- ***SineGaussian*** (McGAN model, $D$ = 1 s). It is a sinusoid under a Gaussian envelope,
 
   $$h(t) = e^{-t^2/\tau^2} \sin(2\pi f_0 t + \varphi) ,$$
 
   with $f_0 \sim U(70, 250)$ Hz, $Q \sim U(3, 20)$ and $\varphi \sim U(0, 2\pi)$. It is the reference class, because
   its shape is close to one of Omicron's tiles, so it measures how far even the best case is from $r = 1$.
-- **ScatteredLightArch** ($D$ = 3.6 s). It is a single arch, the ScatteredLight shape with $K = 1$ and $M = 1$:
+- **ScatteredLight** (ArchEnemy model, $D$ = 3.6 s). Light scattered off a surface that moves back and forth acquires
+  a phase that is itself a sine of time. Over half a period $T$ of the motion, the instantaneous frequency of the
+  resulting signal is $f(t) = f_f\cos(\pi t/T)$ for $-T/2 \le t \le T/2$. It rises from zero to the fringe frequency
+  $f_f$ and falls back, which draws the arch seen in a Q-scan. Light scattered $k$ times picks up $k$ times the
+  phase and draws a harmonic arch at $k f_f$. The shape is
 
-  $$h(t) = w(t)\sin\!\left[2Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi\right] .$$
+  $$h(t) = w(t) \sum_{k=1}^{K} a^{k-1} \sin\left[2kTf_f \sin\left(\frac{\pi t}{T}\right) + \varphi_k\right] ,$$
 
-- **ScatteredLightH2** ($D$ = 3.6 s). It is an arch together with its second harmonic ($K = 2$, $M = 1$):
+  where $w$ is a Tukey window with $\alpha$ = 0.2 over each arch. The parameters are $f_f \sim U(12, 60)$ Hz,
+  $T \sim U(1.8, 3.5)$ s and $\varphi_k \sim U(0, 2\pi)$, and each harmonic's strain is $a$ = 0.6 times the
+  previous one. The number of harmonics $K$ is 1, 2, 3 or 4, with probabilities 0.4, 0.3, 0.2 and 0.1. A train of
+  $M$ arches is the same phase continued over $M$ half periods, so its arches follow one another every $T$. $M$ is
+  1, 2 or 3, with probabilities 0.71, 0.17 and 0.12, as measured by ArchEnemy in O3b. One arch of the train, chosen
+  at random, is centred at $t = 0$, and the train is cut at the edges of the 3.6 s array, as Gravity Spy's window
+  would cut it.
+- ***ScatteredLightArch*** ($D$ = 3.6 s). It is a single arch, the ScatteredLight shape with $K = 1$ and $M = 1$:
 
-  $$h(t) = w(t)\left\{\sin\!\left[2Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_1\right] + 0.6\,
-  \sin\!\left[4Tf_f \sin\!\left(\frac{\pi t}{T}\right) + \varphi_2\right]\right\} .$$
+  $$h(t) = w(t)\sin\left[2Tf_f \sin\left(\frac{\pi t}{T}\right) + \varphi\right] .$$
 
-- **ScatteredLightH3** ($D$ = 3.6 s). It has three harmonics ($K = 3$, $M = 1$), whose strains are weighted by 1,
+- ***ScatteredLightH2*** ($D$ = 3.6 s). It is an arch together with its second harmonic ($K = 2$, $M = 1$):
+
+  $$h(t) = w(t)\left(\sin\left[2Tf_f \sin\left(\frac{\pi t}{T}\right) + \varphi_1\right] + 0.6\,\sin\left[4Tf_f \sin\left(\frac{\pi t}{T}\right) + \varphi_2\right]\right) .$$
+
+- ***ScatteredLightH3*** ($D$ = 3.6 s). It has three harmonics ($K = 3$, $M = 1$), whose strains are weighted by 1,
   0.6 and 0.36.
-- **ScatteredLightT2** ($D$ = 7.1 s). It is a train of two arches ($K = 1$, $M = 2$): the phase
+- ***ScatteredLightT2*** ($D$ = 7.1 s). It is a train of two arches ($K = 1$, $M = 2$): the phase
   $2Tf_f\sin(\pi t/T)$ continues over $2T$, and the Tukey taper is applied only at the two ends of the train. The
   whole train fits in the array and is centred at $t = 0$, so the injection time falls between the two arches.
-- **ScatteredLightT3** ($D$ = 10.6 s). It is a train of three arches ($K = 1$, $M = 3$), centred on the middle arch.
+- ***ScatteredLightT3*** ($D$ = 10.6 s). It is a train of three arches ($K = 1$, $M = 3$), centred on the middle arch.
 
 The figure below shows one frame of these data, made by the run's own code (`make_injections.py`) with one glitch
 of each class. The only difference from the run is that every glitch is injected at $\rho = 30$, so that each shape
@@ -207,10 +207,6 @@ ScatteredLight glitch happens to be a single arch. The H2 and H3 panels show the
 which are louder than the strain ratio of 0.6 suggests, because the detector is more sensitive at those
 frequencies. The T2 panel shows that the injection time falls between the two arches of the train.
 `plot_data_example.py` makes the figure, and its docstring gives the commands.*
-
-The classes with a fixed number of arches measure how $r$ falls when the energy is shared between several arches
-(Section 4.1). `tests/test_eucaif_v2.py` checks that the eight v2.4 classes in `sage_v2_calibration.yaml` are still
-identical to v2's.
 
 **Run 1** (Section 6.1) was the first test. It used Omicron alone, on 8 classes of the earlier glitch-frame
 population (`eucaif/glitch_frames/sage_analytic_glitches_dense.yaml`, SAGE commit `5e78c54`), with 300 glitches per
