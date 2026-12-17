@@ -107,7 +107,10 @@ def snr_panel(axis, name: str, tables: list, labels: list) -> None:
 
 def class_parameter(rows: pd.DataFrame) -> str:
     """Return the column of the class's main parameter: the first of PARAMETERS that all its injections have."""
-    return next(column for column, _ in PARAMETERS if rows[column].notna().all())
+    for column, _ in PARAMETERS:
+        if rows[column].notna().all():
+            return column
+    raise ValueError("none of the columns of PARAMETERS is filled for this class")
 
 
 def found_panel(axis, name: str, tables: list, labels: list) -> str:

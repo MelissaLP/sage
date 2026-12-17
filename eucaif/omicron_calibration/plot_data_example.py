@@ -18,6 +18,7 @@ Usage, from the SAGE repo root:
 """
 
 import argparse
+import math
 from pathlib import Path
 
 import matplotlib
@@ -43,8 +44,10 @@ def whitened_frame(folder: Path) -> TimeSeries:
     frames = sorted((folder / "frames").glob("*"))
     if len(frames) != 1:
         raise ValueError(f"Expected one frame in {folder / 'frames'}, found {len(frames)}")
-    strain = TimeSeries.read(str(frames[0]), format="hdf5") if frames[0].suffix == ".hdf5" else \
-        TimeSeries.read(str(frames[0]), "L1:SAGE-INJ_STRAIN")
+    if frames[0].suffix == ".hdf5":
+        strain = TimeSeries.read(str(frames[0]), format="hdf5")
+    else:
+        strain = TimeSeries.read(str(frames[0]), "L1:SAGE-INJ_STRAIN")
     strain = strain.resample(PLOT_RATE)
     # the ASD from the frame itself, as Omicron estimates it from its data; the median is not pulled up by the glitches
     asd = strain.asd(fftlength=4, overlap=2, method="median")
@@ -81,7 +84,7 @@ def qscan_panel(axis, white: TimeSeries, row, duration: float):
 def figure(white: TimeSeries, injections: pd.DataFrame, durations: dict, path: Path) -> None:
     """Write the frame on top and one Q-scan per injection below, with one colour bar."""
     plt.rcParams.update(SCIENCE_STYLE)
-    rows = -(-len(injections) // COLUMNS)
+    rows = math.ceil(len(injections) / COLUMNS)
     fig = plt.figure(figsize=(10, 2.2 + 1.7 * rows))
     grid = fig.add_gridspec(rows + 1, COLUMNS, height_ratios=[1.6] + [1] * rows)
     frame_panel(fig.add_subplot(grid[0, :]), white, injections)
@@ -107,9 +110,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     config = yaml.safe_load(Path(args.config).read_text())
-    durations = {name: float(spec["duration"]) for name, spec in config["classes"].items()}
+    durations = {}
+    for name, spec in config["classes"].items():
+        durations[name] = float(spec["duration"])
     injections = pd.read_csv(args.folder / "injections.csv").sort_values("gps")
-    figure(whitened_frame(args.folder), injections, durations, args.out)
+    white = whitened_frame(args.folder)
+    figure(white, injections, durations, args.out)
     print(f"wrote {args.out}")
 
 
