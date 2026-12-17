@@ -192,6 +192,22 @@ convention.
   whole train fits in the array and is centred at $t = 0$, so the injection time falls between the two arches.
 - **ScatteredLightT3** ($D$ = 10.6 s). It is a train of three arches ($K = 1$, $M = 3$), centred on the middle arch.
 
+The figure below shows one frame of these data, made by the run's own code (`make_injections.py`) with one glitch
+of each class. The only difference from the run is that every glitch is injected at $\rho = 30$, so that each shape
+is clearly visible; in the run the SNRs are log-uniform between 5 and 200.
+
+![One frame of the calibration data](../../docs/_static/omicron_snr/data_example.png)
+
+*The top panel shows the whole 256 s frame as whitened strain, with the class of each injection written above it,
+one every 16 s. The strain is whitened as the pipelines do it, with the ASD estimated from the frame itself. Most
+glitches are hardly visible in the time series, even at $\rho = 30$, because their energy is spread over many
+cycles. Only the short ones (the Antiglitch classes and Ringdown) stand out as spikes. The panels below show the Q-transform around each
+injection (gwpy, $Q$ from 4 to 64, energy normalised by its median), over the class's duration. In this draw the
+ScatteredLight glitch happens to be a single arch. The H2 and H3 panels show the harmonics at $2f_f$ and $3f_f$,
+which are louder than the strain ratio of 0.6 suggests, because the detector is more sensitive at those
+frequencies. The T2 panel shows that the injection time falls between the two arches of the train.
+`plot_data_example.py` makes the figure, and its docstring gives the commands.*
+
 The classes with a fixed number of arches measure how $r$ falls when the energy is shared between several arches
 (Section 4.1). `tests/test_eucaif_v2.py` checks that the eight v2.4 classes in `sage_v2_calibration.yaml` are still
 identical to v2's.
