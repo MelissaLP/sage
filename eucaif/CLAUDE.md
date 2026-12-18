@@ -33,6 +33,10 @@ I want to understand and maintain every line of code you write. Readability beat
 - After making changes, give me a short summary: what changed, where, and why.
 - Make small, focused changes rather than rewriting whole files.
 - If something is ambiguous, ask instead of guessing.
+- When something that used to work breaks, first diff the current code against the last version written by me or my
+  collaborators, not by Claude (an earlier commit, the original repo or a file I point to; `git log` shows the
+  authors), and read what changed; only then run tests or experiments. Claude's own intermediate versions are not the
+  reference: they may carry the bug.
 
 ## This folder
 - `eucaif/` holds the EUCAIF studies built on SAGE (datasets, benchmarks, the Omicron calibration). Work directly on
