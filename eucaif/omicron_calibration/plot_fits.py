@@ -1,8 +1,9 @@
 """Plot Omicron SNR / optimal SNR against optimal SNR, one panel per class, with the fits of match_triggers.py.
 
 Each panel shows the median ratio per optimal-SNR bin (with its 16-84 % range), the power law of calibration.json
-(Omicron SNR = a * optimal SNR**b, so the ratio is a * optimal SNR**(b - 1)), and r, the mean of the bin medians from
-SNR 12 up, where noise no longer pushes the faint glitches up. Given matched.csv, every found glitch is drawn too.
+(Omicron SNR = a * optimal SNR**b, so the ratio is a * optimal SNR**(b - 1)), and k_bar, the class's ratio: the mean
+of the bin medians from SNR 12 up, where noise no longer pushes the faint glitches up. Given matched.csv, every found
+glitch is drawn too.
 
 Usage, from the SAGE repo root:
     python eucaif/omicron_calibration/plot_fits.py results/calibration.json --matched results/matched.csv \
@@ -20,7 +21,7 @@ import matplotlib.pyplot as plt  # after choosing the backend
 import numpy as np
 import pandas as pd
 
-R_FROM = 12.0  # optimal SNR above which the ratio is taken as the class's r
+SNR_FROM = 12.0  # optimal SNR above which the ratio is taken as the class's k_bar
 BLUE, ORANGE, INK, MUTED, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6"
 PIPELINE_COLOURS = ("cornflowerblue", "darkorange")  # Omicron, sgnax (plot_snr.py, fit_ratio.py)
 # SciencePlots 2.2.2's science.mplstyle with misc/no-latex.mplstyle (its colour cycle and figure size are not used)
@@ -37,15 +38,15 @@ SCIENCE_STYLE = {
 }
 
 
-def class_r(bins: list) -> float:
-    """Return the mean of the median ratios of the bins starting at R_FROM or above."""
-    return float(np.mean([b["ratio_median"] for b in bins if b["optimal_snr"][0] >= R_FROM and b["ratio_median"]]))
+def class_k_bar(bins: list) -> float:
+    """Return the mean of the median ratios of the bins starting at SNR_FROM or above."""
+    return float(np.mean([b["ratio_median"] for b in bins if b["optimal_snr"][0] >= SNR_FROM and b["ratio_median"]]))
 
 
 def panel(axis, name: str, summary: dict, matched) -> None:
     """Draw one class."""
     low, high = summary["bins"][0]["optimal_snr"][0], summary["bins"][-1]["optimal_snr"][1]
-    axis.axvspan(low, R_FROM, color="#f3f3f3", lw=0)
+    axis.axvspan(low, SNR_FROM, color="#f3f3f3", lw=0)
     axis.axhline(1.0, color=MUTED, lw=1, ls="--")
     if matched is not None:
         rows = matched[(matched["cls"] == name) & matched["omicron_snr"].notna()]
@@ -62,11 +63,11 @@ def panel(axis, name: str, summary: dict, matched) -> None:
     snr = np.geomspace(low, high, 100)
     fit = summary["power_law"]
     axis.plot(snr, fit["a"] * snr ** (fit["b"] - 1), color=ORANGE, lw=2)
-    r = class_r(summary["bins"])
-    axis.plot([R_FROM, high], [r, r], color=INK, lw=2)
+    k_bar = class_k_bar(summary["bins"])
+    axis.plot([SNR_FROM, high], [k_bar, k_bar], color=INK, lw=2)
     axis.errorbar(centres, medians, yerr=errors, fmt="o", ms=6, color=BLUE, mec="white", mew=1.5, elinewidth=1,
                   capsize=0, zorder=3)
-    axis.set_title(f"{name}   r = {r:.2f}", fontsize=10, color=INK, loc="left")
+    axis.set_title(f"{name}   $\\bar k$ = {k_bar:.2f}", fontsize=10, color=INK, loc="left")
     axis.text(0.97, 0.05, f"power law {fit['a']:.2f} x$^{{{fit['b']:.2f}}}$", transform=axis.transAxes,
               ha="right", fontsize=8, color=MUTED)
 
@@ -82,7 +83,7 @@ def main() -> None:
     args = parser.parse_args()
     summary = json.loads(Path(args.calibration).read_text())
     matched = pd.read_csv(args.matched) if args.matched else None
-    names = sorted(summary, key=lambda name: -class_r(summary[name]["bins"]))
+    names = sorted(summary, key=lambda name: -class_k_bar(summary[name]["bins"]))
 
     fig, axes = plt.subplots(2, 4, figsize=(13, 6.2), sharex=True, sharey=True)
     for axis, name in zip(axes.flat, names):
@@ -104,7 +105,7 @@ def main() -> None:
     handles = [
         plt.Line2D([], [], color=BLUE, marker="o", ls="", ms=6, label="median per SNR bin (16-84 %)"),
         plt.Line2D([], [], color=ORANGE, lw=2, label="power-law fit, all found glitches"),
-        plt.Line2D([], [], color=INK, lw=2, label=f"r: mean of the medians above SNR {R_FROM:g}"),
+        plt.Line2D([], [], color=INK, lw=2, label=f"$\\bar k$: mean of the medians above SNR {SNR_FROM:g}"),
         plt.Line2D([], [], color=MUTED, lw=1, ls="--", label="Omicron = optimal (the bound)"),
         plt.Rectangle((0, 0), 1, 1, color="#f3f3f3", label="faint: noise pushes the ratio up"),
     ]

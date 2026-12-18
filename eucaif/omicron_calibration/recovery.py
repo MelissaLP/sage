@@ -7,12 +7,12 @@ blue, the second in orange.
 For glitch i, rho_i is the optimal SNR it was injected at, rho_hat_i the SNR of the loudest trigger within the
 matching window, f_i the generator's frequency (below) and f_hat_i the trigger's. Six panels:
   (a) rho_hat against rho, log-log: the identity, rho +- sqrt(rho) (the spread of a matched filter's SNR, whose
-      noise has unit variance per quadrature), the class's r rho (README.md, Section 5, step 3) and the threshold;
+      noise has unit variance per quadrature), the class's k_bar rho (README.md, Section 5, step 3) and the threshold;
   (b) f_hat against f, with +-20 % bands;
   (c) the (rho, f) plane: found glitches (dots), and those missed although rho is above the threshold (crosses), with
       the line rho = threshold; as in the paper, glitches with rho below the threshold are left out. Near the line,
-      a glitch with r rho below the threshold is often missed: that is the class's r, not a failure;
-  (d) the fractional SNR error rho_hat / rho - 1 against rho, with r - 1;
+      a glitch with k_bar rho below the threshold is often missed: that is the class's k_bar, not a failure;
+  (d) the fractional SNR error rho_hat / rho - 1 against rho, with k_bar - 1;
   (e) the fractional frequency error f_hat / f - 1 against f, clipped at +-1 with the clipped ones counted;
   (f) the time residual t_hat - t, log counts.
 
@@ -37,14 +37,14 @@ import matplotlib.pyplot as plt  # after choosing the backend
 import numpy as np
 import pandas as pd
 
-R_FROM = 12.0  # optimal SNR above which the ratio is r (match_triggers.py, plot_fits.py)
+SNR_FROM = 12.0  # optimal SNR above which the ratio is k_bar (match_triggers.py, plot_fits.py)
 FREQUENCY_COLUMNS = ("f0", "fringe_frequency")  # the generator's frequency, first one present
 BLUE, ORANGE, INK, MUTED, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6"
 
 
 def class_ratio(rows: pd.DataFrame) -> float:
-    """Return r: the mean of the median rho_hat / rho in the bins from R_FROM up (match_triggers.py's bins)."""
-    found = rows[rows["omicron_snr"].notna() & (rows["optimal_snr"] >= R_FROM)]
+    """Return k_bar: the mean of the median rho_hat / rho in the bins from SNR_FROM up (match_triggers.py's bins)."""
+    found = rows[rows["omicron_snr"].notna() & (rows["optimal_snr"] >= SNR_FROM)]
     edges = (12.0, 20.0, 40.0, 80.0, 200.0)
     medians = []
     for low, high in zip(edges[:-1], edges[1:]):
@@ -74,7 +74,7 @@ def style(axis, xlabel: str, ylabel: str, title: str) -> None:
 
 
 def line_colour(series: list, colour: str) -> str:
-    """The colour of a pipeline's r line: black for one pipeline, its own colour when two are overlaid."""
+    """The colour of a pipeline's k_bar line: black for one pipeline, its own colour when two are overlaid."""
     return INK if len(series) == 1 else colour
 
 
@@ -88,9 +88,10 @@ def snr_panel(axis, series: list, threshold: float) -> None:
                   label="$\\rho \\pm \\sqrt{\\rho}$" if sign > 0 else None)
     for name, rows, colour in series:
         found = rows["omicron_snr"].notna()
-        r = class_ratio(rows)
+        k_bar = class_ratio(rows)
         axis.scatter(rows["optimal_snr"][found], rows["omicron_snr"][found], s=6, color=colour, lw=0, alpha=0.6)
-        axis.plot(line, r * line, color=line_colour(series, colour), lw=1.5, label=f"{name}: $r\\rho$, r = {r:.2f}")
+        axis.plot(line, k_bar * line, color=line_colour(series, colour), lw=1.5,
+                  label=f"{name}: $\\bar k\\rho$, $\\bar k$ = {k_bar:.2f}")
     axis.axhline(threshold, color=INK, lw=1, ls="-.", label=f"threshold {threshold:g}")
     axis.set(xscale="log", yscale="log")
     axis.legend(fontsize=7, frameon=False, loc="upper left")

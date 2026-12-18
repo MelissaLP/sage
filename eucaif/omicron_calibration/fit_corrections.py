@@ -1,19 +1,21 @@
 """
-The omicron_ratio of each class (GlitchPopulation, README.md Section 7): measured r with Omicron (match_triggers.py's
-calibration.json) and predicted r of one ideal tile (tile_ratio.py), combined.
+The omicron_ratio of each class (GlitchPopulation, README.md Section 7): the measured k_bar with Omicron
+(match_triggers.py's calibration.json) and the predicted kappa of one ideal tile (tile_ratio.py, its column "r"),
+combined. k_bar is a class's ratio Omicron SNR / optimal SNR (the mean of its bin medians), kappa one glitch's ratio
+without noise.
 
-1. Efficiency. The ideal tile is an upper bound of Omicron's r: its tiles are spaced, so it loses up to 11% of the
-   SNR (mismatch-max 0.2). Per class, eta = measured r / predicted r, both for glitches whose SNR counts everything
-   (no low-frequency cut, as the calibration run made them). It is the class's own: short broadband glitches lose
-   more to the spacing (eta ~0.9) than extended ones, whose loudest of many tiles noise also lifts (eta ~1).
-   --calibration-f-low gives the cut of the calibration run (0, the default: none, as the first run; 10 for the
-   run made as v2.4's data), and the model rows with that cut are the ones compared.
-2. Correction. What SAGE's datasets need is r for glitches band-limited above --f-low (glitch_f_low, 10 Hz). If
-   the calibration run used the same cut this is simply its measured r (eta times the same prediction); the first
-   calibration run did not: r = eta * predicted r with the cut, at most 1. Where the cut changes nothing,
-   that is the measured r. A constant for most classes; for the classes in TABLES, a table against a parameter
-   (eta times the median predicted r in log-spaced bins of it with at least MIN_PER_BIN glitches), because r
-   changes with it.
+1. Efficiency. The ideal tile is an upper bound of Omicron's kappa: its tiles are spaced, so it loses up to 11% of
+   the SNR (mismatch-max 0.2). Per class, eta = measured k_bar / median predicted kappa, both for glitches whose SNR
+   counts everything (no low-frequency cut, as the calibration run made them). It is the class's own: short
+   broadband glitches lose more to the spacing (eta ~0.9) than extended ones, whose loudest of many tiles noise also
+   lifts (eta ~1). --calibration-f-low gives the cut of the calibration run (0, the default: none, as the first run;
+   10 for the run made as v2.4's data), and the model rows with that cut are the ones compared.
+2. Correction. What SAGE's datasets need is k_bar for glitches band-limited above --f-low (glitch_f_low, 10 Hz). If
+   the calibration run used the same cut this is simply its measured k_bar (eta times the same prediction); the
+   first calibration run did not: k_bar = eta * median predicted kappa with the cut, at most 1. Where the cut changes
+   nothing, that is the measured k_bar. A constant for most classes; for the classes in TABLES, a table against a
+   parameter (eta times the median predicted kappa in log-spaced bins of it with at least MIN_PER_BIN glitches),
+   because k_bar changes with it.
 
 Writes omicron_ratios.yaml (each class's omicron_ratio, for a population config), corrections.json and the
 figures model_vs_measured.png and ratio_vs_parameter.png.
@@ -34,21 +36,21 @@ import numpy as np
 import pandas as pd
 import yaml
 
-R_FROM = 12.0  # optimal SNR above which match_triggers.py's medians are r (plot_fits.py)
-TABLES = {"GaussianBlip": "tau", "WhiteNoiseBurst": "tau"}  # classes whose r changes with a parameter
+SNR_FROM = 12.0  # optimal SNR above which match_triggers.py's medians give k_bar (plot_fits.py)
+TABLES = {"GaussianBlip": "tau", "WhiteNoiseBurst": "tau"}  # classes whose k_bar changes with a parameter
 N_BINS = 8
 MIN_PER_BIN = 3
 BLUE, ORANGE, INK, MUTED, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6"
 
 
-def measured_r(summary: dict) -> float:
-    """Return the mean of a class's median ratios from optimal SNR R_FROM up (calibration.json)."""
+def measured_k_bar(summary: dict) -> float:
+    """Return the mean of a class's median ratios from optimal SNR SNR_FROM up (calibration.json)."""
     return float(np.mean([b["ratio_median"] for b in summary["bins"]
-                          if b["optimal_snr"][0] >= R_FROM and b["ratio_median"]]))
+                          if b["optimal_snr"][0] >= SNR_FROM and b["ratio_median"]]))
 
 
 def parameter_table(rows: pd.DataFrame, parameter: str, efficiency: float) -> list:
-    """Return [[parameter, r], ...]: eta times the median predicted r in log-spaced bins of the parameter (the
+    """Return [[parameter, k_bar], ...]: eta times the median predicted kappa in log-spaced bins of the parameter (the
     parameter is often drawn uniformly, so equal-count bins would leave its low end out)."""
     edges = np.geomspace(rows[parameter].min(), rows[parameter].max() * (1 + 1e-9), N_BINS + 1)
     points = []
@@ -62,7 +64,7 @@ def parameter_table(rows: pd.DataFrame, parameter: str, efficiency: float) -> li
 
 
 def plot_model_vs_measured(path: Path, table: pd.DataFrame) -> None:
-    """Measured r against the predicted r without cut, one point per class, with eta's lines."""
+    """Measured k_bar against the predicted kappa without cut, one point per class, with eta's lines."""
     fig, axis = plt.subplots(figsize=(5.4, 5))
     line = np.array([0.3, 1.05])
     axis.plot(line, line, color=MUTED, lw=1, ls="--", label="measured = predicted")
@@ -73,8 +75,9 @@ def plot_model_vs_measured(path: Path, table: pd.DataFrame) -> None:
         left = name == "Ringdown"  # it sits next to GaussianBlip
         axis.annotate(name, (row["predicted_as_measured"], row["measured"]), xytext=(-6 if left else 6, -3),
                       textcoords="offset points", fontsize=8, color=INK, ha="right" if left else "left")
-    axis.set(xlim=(0.3, 1.05), ylim=(0.3, 1.05), xlabel="predicted r, one ideal tile (cut as the calibration run)",
-             ylabel="measured r, Omicron (SNR 12-200)")
+    axis.set(xlim=(0.3, 1.05), ylim=(0.3, 1.05),
+             xlabel="predicted $\\kappa$, one ideal tile (cut as the calibration run)",
+             ylabel="measured $\\bar k$, Omicron (SNR 12-200)")
     axis.grid(color=GRID, lw=0.6)
     axis.legend(fontsize=8, frameon=False, loc="upper left")
     for side in ("top", "right"):
@@ -85,7 +88,7 @@ def plot_model_vs_measured(path: Path, table: pd.DataFrame) -> None:
 
 
 def plot_tables(path: Path, model: pd.DataFrame, corrections: dict, efficiency: dict) -> None:
-    """Predicted r (times eta) against the parameter, for each cut in the model, and the tables."""
+    """Predicted kappa (times eta) against the parameter, for each cut in the model, and the tables."""
     fig, axes = plt.subplots(1, len(TABLES), figsize=(5.2 * len(TABLES), 4.2), squeeze=False)
     for axis, (name, parameter) in zip(axes[0], TABLES.items()):
         for f_low in sorted(model["f_low"].unique()):
@@ -94,7 +97,8 @@ def plot_tables(path: Path, model: pd.DataFrame, corrections: dict, efficiency: 
             axis.scatter(rows[parameter], efficiency[name] * rows["r"], s=10, color=colour, lw=0, label=label)
         points = np.array(corrections[name]["parameter_table"]["points"])
         axis.plot(points[:, 0], points[:, 1], color=ORANGE, lw=2, marker="o", ms=5, label="omicron_ratio table")
-        axis.set(xscale="log", ylim=(0, 1.05), xlabel=parameter, ylabel=f"r (predicted x eta = {efficiency[name]:.2f})",
+        axis.set(xscale="log", ylim=(0, 1.05), xlabel=parameter,
+                 ylabel=f"$\\kappa$ (predicted x eta = {efficiency[name]:.2f})",
                  title=name)
         axis.grid(color=GRID, lw=0.6)
         for side in ("top", "right"):
@@ -122,7 +126,7 @@ def main():
     rows = []
     for name in sorted(set(model["cls"]) & set(summary)):
         of_class = model[model["cls"] == name]
-        rows.append(dict(cls=name, measured=measured_r(summary[name]),
+        rows.append(dict(cls=name, measured=measured_k_bar(summary[name]),
                          predicted_as_measured=of_class[of_class["f_low"] == args.calibration_f_low]["r"].median(),
                          predicted_cut=of_class[of_class["f_low"] == args.f_low]["r"].median()))
     table = pd.DataFrame(rows).set_index("cls")

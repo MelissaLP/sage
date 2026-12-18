@@ -5,22 +5,25 @@ main parameter.
 
 For glitch i, rho_i is the optimal SNR it was injected at and rho_hat_i the SNR of the loudest trigger in its
 matching window (match_triggers.py). Each panel shows every found glitch, (rho_i, rho_hat_i), in log-log, with:
-the identity rho_hat = rho (the bound), each pipeline's rho_hat = r rho, where r is the mean of the median ratios
-rho_hat / rho in the SNR bins above R_FROM (plot_fits.py), and the threshold rho_hat = 5. Below R_FROM (shaded) only
-the glitches that noise lifted above the threshold are found, so the points bend up away from r rho.
+the identity rho_hat = rho (the bound), each pipeline's rho_hat = k_bar rho, where k_bar is the mean of the median
+ratios k = rho_hat / rho in the SNR bins above SNR_FROM (plot_fits.py), and the threshold rho_hat = 5. Below SNR_FROM
+(shaded) only the glitches that noise lifted above the threshold are found, so the points bend up away from k_bar rho.
 Around the identity, rho +- sqrt(rho), the band the sgnax paper draws (arXiv:2608.09804, Fig. 4a; recovery.py's
 panel (a)). The y axis starts at the threshold: no trigger is fainter.
+When a class has a constant omicron_ratio in --config (a corrected run, e.g. run 3), the SNR panel writes the
+correction (k_bar of run 2) in a box in its top-left corner: the glitches were injected at rho / k_bar, so the x
+axis is the SNR Omicron should report.
 
 The found panel, as the sgnax paper's Fig. 4c (recovery.py's panel (c)): every injection in the plane of rho and the
 class's main parameter (PARAMETERS: the central frequency f0, the arches' fringe frequency, or the duration tau for
 the classes with no frequency). Dots: found, in each pipeline's colour, as in the SNR panel; a triangle per pipeline
 that missed it (down for the first, up for the second, so that one missed by both shows both), a little transparent
 so overlaps show. Every injection has rho >= 5, the threshold, so none is left out. The rows are grouped by that
-parameter (ROW_GROUPS: tau, f0, fringe frequency), and within a group ordered by r, highest first.
+parameter (ROW_GROUPS: tau, f0, fringe frequency), and within a group ordered by k_bar, highest first.
 
 Style: SciencePlots' "science" with "no-latex" (SCIENCE_STYLE, copied here rather than adding the package): ticks
 inside on all four sides with minor ticks, thin axes, serif Computer Modern-like fonts, no legend frames. Each
-pipeline's r and its number of missed injections are legends inside the panels. Colours: cornflower blue and dark
+pipeline's k_bar and its number of missed injections are legends inside the panels. Colours: cornflower blue and dark
 orange. The second pipeline is drawn first, with larger points, so the first one's
 show on top of it.
 
@@ -36,6 +39,8 @@ Usage, from the SAGE repo root:
 Run 2's figure (docs/_static/omicron_snr/run2_snr.png): the same with --dpi 120. It needs SAGE (PYTHONPATH=.) and
 gwpy, for the examples.
 """
+from __future__ import annotations
+
 import argparse
 import math
 from pathlib import Path
@@ -54,7 +59,7 @@ from match_triggers import SNR_EDGES, class_summary
 from matplotlib import ticker
 from matplotlib.legend_handler import HandlerLine2D
 from mpl_toolkits.axes_grid1 import make_axes_locatable
-from plot_fits import INK, MUTED, PIPELINE_COLOURS, R_FROM, SCIENCE_STYLE, class_r
+from plot_fits import INK, MUTED, PIPELINE_COLOURS, SCIENCE_STYLE, SNR_FROM, class_k_bar
 
 from sage.data.noise import GlitchInjector, GlitchPopulation
 
@@ -63,7 +68,7 @@ STYLES = [dict(colour=PIPELINE_COLOURS[0], size=3, missed="v"), dict(colour=PIPE
 # the parameter each class is spread along in the found panel, the first the class has, with its axis label
 PARAMETERS = [("f0", "Central frequency $f_0$ (Hz)"), ("fringe_frequency", "Fringe frequency (Hz)"),
               ("tau", "Duration $\\tau$ (s)")]
-# the rows: grouped by that parameter in this order, and within a group by r, highest first
+# the rows: grouped by that parameter in this order, and within a group by k_bar, highest first
 ROW_GROUPS = ["tau", "f0", "fringe_frequency"]
 TICKS = [5, 10, 20, 50, 100, 200]
 DEFAULT_CONFIG = "eucaif/omicron_calibration/sage_v2_calibration.yaml"  # run 2's population (launch_all.sh)
@@ -74,15 +79,19 @@ F_LOW = 10.0  # Hz: the run's --f-low (glitch_f_low)
 ENERGY_MAX = 25.0  # top of the Q-scans' colour scale (normalised energy)
 
 
-def class_r_of(rows: pd.DataFrame) -> float:
-    """Return a class's r from its matched rows (match_triggers.py's bins, plot_fits.py's mean)."""
-    return class_r(class_summary(rows.reset_index(drop=True), float("nan"))["bins"])
+def class_k_bar_of(rows: pd.DataFrame) -> float:
+    """Return a class's k_bar from its matched rows (match_triggers.py's bins, plot_fits.py's mean)."""
+    return class_k_bar(class_summary(rows.reset_index(drop=True), float("nan"))["bins"])
 
 
-def snr_panel(axis, name: str, tables: list, labels: list) -> None:
-    """Draw one class: every found glitch of each pipeline, its r rho line, the identity and the threshold."""
+def snr_panel(axis, name: str, tables: list, labels: list, correction: float | None = None) -> None:
+    """Draw one class: every found glitch of each pipeline, its k_bar rho line, the identity and the threshold.
+
+    correction is the class's omicron_ratio in the run's config: each glitch was injected at rho / correction, where
+    rho is the x axis (the SNR Omicron should report). It is written in the top-left corner; None writes nothing.
+    """
     snr = np.geomspace(SNR_EDGES[0], SNR_EDGES[-1], 100)
-    axis.axvspan(SNR_EDGES[0], R_FROM, color="#f3f3f3", lw=0)
+    axis.axvspan(SNR_EDGES[0], SNR_FROM, color="#f3f3f3", lw=0)
     axis.plot(snr, snr, color=INK, lw=1, ls="--", zorder=3)
     for sign in (-1, 1):  # drawn above the points, which would hide it in the dense classes
         axis.plot(snr, snr + sign * np.sqrt(snr), color=INK, lw=0.8, ls=":", zorder=3)
@@ -94,10 +103,15 @@ def snr_panel(axis, name: str, tables: list, labels: list) -> None:
         found = rows[rows["omicron_snr"].notna()]
         axis.scatter(found["optimal_snr"], found["omicron_snr"], s=style["size"], color=style["colour"], alpha=0.35,
                      lw=0, zorder=1 + 0.1 * (len(tables) - number))
-        r = class_r_of(rows)
-        axis.plot(snr, r * snr, color=style["colour"], lw=1.6, ls=(0, (1.5, 1.5)), zorder=4)
+        k_bar = class_k_bar_of(rows)
+        axis.plot(snr, k_bar * snr, color=style["colour"], lw=1.6, ls=(0, (1.5, 1.5)), zorder=4)
         lines.append(plt.Line2D([], [], color=style["colour"], lw=1.6, ls=(0, (1.5, 1.5)),
-                                label=f"{labels[number]}: $r$ = {r:.2f}"))
+                                label=f"{labels[number]}: $\\bar k$ = {k_bar:.2f}"))
+    if correction is not None:
+        # top left, above the diagonal, where no glitch is drawn; boxed, to set it apart from the legend's k_bar
+        box = dict(boxstyle="square", facecolor="white", edgecolor=INK, lw=0.5)
+        axis.text(0.04, 0.95, f"Correction: $\\bar k$ = {correction:.2f}", transform=axis.transAxes, ha="left",
+                  va="top", fontsize=9, color=INK, bbox=box)
     # matplotlib's own line handler: gwpy's import replaces it with one that draws lines as thick bars
     axis.legend(handles=lines[::-1], loc="lower right", handlelength=2.5,  # below the diagonal: empty
                 handler_map={plt.Line2D: HandlerLine2D()})
@@ -180,6 +194,14 @@ def style(axis) -> None:
     axis.xaxis.set_minor_formatter(ticker.NullFormatter())
 
 
+def constant_correction(settings: dict) -> float | None:
+    """Return a class's omicron_ratio if it is one number; None if it has none or a table varying with a parameter."""
+    ratio = settings.get("omicron_ratio")
+    if isinstance(ratio, (int, float)):
+        return float(ratio)
+    return None
+
+
 def main() -> None:
     """Write the figure."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -193,7 +215,7 @@ def main() -> None:
     tables = [pd.read_csv(path) for path in args.matched]
     def row_order(name: str) -> tuple:
         rows = tables[0][tables[0]["cls"] == name]
-        return ROW_GROUPS.index(class_parameter(rows)), -class_r_of(rows)
+        return ROW_GROUPS.index(class_parameter(rows)), -class_k_bar_of(rows)
 
     names = sorted(tables[0]["cls"].unique(), key=row_order)
     config = yaml.safe_load(Path(args.config).read_text())
@@ -209,7 +231,7 @@ def main() -> None:
         seed = args.seed + list(config["classes"]).index(name)  # per class, so reordering keeps the examples
         qscan_panel(scan_axis, name, example_series(config, name, seed), config["classes"][name]["duration"])
         scan_axis.set_ylabel("Frequency (Hz)", fontsize=9, color=INK)
-        snr_panel(snr_axis, name, tables, args.pipeline)
+        snr_panel(snr_axis, name, tables, args.pipeline, constant_correction(config["classes"][name]))
         snr_axis.set_ylabel("Recovered SNR $\\hat\\rho$", fontsize=9, color=INK)
         found_axis.set_ylabel(found_panel(found_axis, name, tables, args.pipeline), fontsize=9, color=INK)
         for axis in (snr_axis, found_axis):
@@ -219,12 +241,13 @@ def main() -> None:
         axis.set_xlabel("Injected optimal SNR $\\rho$", fontsize=9, color=INK)
 
     handles = [plt.Line2D([], [], color=style["colour"], lw=1.6, ls=(0, (1.5, 1.5)), marker="o", ms=4,
-                          label=f"{label}: Found glitches and $\\hat\\rho = r\\rho$")
+                          label=f"{label}: Found glitches and $\\hat\\rho = \\bar k\\rho$")
                for label, style in zip(args.pipeline, STYLES)]
     handles += [plt.Line2D([], [], color=INK, lw=1, ls="--", label="Bound: $\\hat\\rho = \\rho$"),
                 plt.Line2D([], [], color=INK, lw=0.8, ls=":", label="Band: $\\rho \\pm \\sqrt{\\rho}$"),
                 plt.Line2D([], [], color=MUTED, lw=1, ls="-.", label=f"Threshold {THRESHOLD:g}"),
-                plt.Rectangle((0, 0), 1, 1, color="#f3f3f3", label=f"Below SNR {R_FROM:g}: noise lifts the found ones")]
+                plt.Rectangle((0, 0), 1, 1, color="#f3f3f3",
+                              label=f"Below SNR {SNR_FROM:g}: noise lifts the found ones")]
     fig.legend(handles=handles, loc="upper center", ncol=3, frameon=False, fontsize=9, handlelength=3.5,
                numpoints=1)
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.3 / len(names)))

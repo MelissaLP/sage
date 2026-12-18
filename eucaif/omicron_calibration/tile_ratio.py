@@ -1,7 +1,7 @@
 """
-The Omicron ratio r = Omicron SNR / optimal SNR expected without noise: the largest share of a glitch's SNR that
-one Omicron tile captures. A prediction to compare with match_triggers.py's measurement, and a way to see what
-sets r.
+One glitch's Omicron ratio kappa = Omicron SNR / optimal SNR expected without noise: the largest share of a
+glitch's SNR that one Omicron tile captures. A prediction to compare with match_triggers.py's measurement, and a way
+to see what sets kappa (README.md writes k_i for the measured ratio, k_bar for a class's).
 
 Let h be the whitened glitch, scaled to unit norm. An Omicron tile is a complex sinusoid of frequency f0 with a
 bisquare window in frequency, W(f) = (1 - ((f - f0) / Df)^2)^2 for |f - f0| < Df, Df = f0 sqrt(11) / Q (gwpy's and
@@ -9,10 +9,10 @@ Omicron's), at time t. Its two quadratures u, v are orthonormal, and the tile's 
 |z(t)| = sqrt(<u, h>^2 + <v, h>^2) = sqrt(2 / (N sum W^2)) |sum_f W(f) H(f) exp(2 pi i f t)|,
 H = rfft(h), N samples (Parseval for a real series, with u of norm 1). Omicron reports its loudest tile, so
 
-    r = max over Q, f0, t of |z|  <=  1   (Bessel's inequality).
+    kappa = max over Q, f0, t of |z|  <=  1   (Bessel's inequality).
 
-Here Q, f0 and t are scanned finely (all samples in t), so this r is an upper bound of Omicron's: Omicron's tiles
-are spaced so that a glitch identical to a tile loses at most 20% of its energy (mismatch-max = 0.2), so its r lies
+Here Q, f0 and t are scanned finely (all samples in t), so this kappa is an upper bound of Omicron's: Omicron's tiles
+are spaced so that a glitch identical to a tile loses at most 20% of its energy (mismatch-max = 0.2), so its kappa lies
 between sqrt(0.8) = 0.89 times this one and this one.
 
 Glitches are made and coloured exactly as make_injections.py makes them (GlitchPopulation.apply on zero noise,
@@ -100,7 +100,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--f-low", type=float, nargs="+", default=[0.0, F_LOW],
                         help="low-frequency cuts (Hz) applied before the SNR is set; 0 for none")
-    parser.add_argument("--out", required=True, help="csv: class, f_low, r and every parameter")
+    parser.add_argument("--out", required=True, help="csv: class, f_low, r (kappa) and every parameter")
     args = parser.parse_args()
     config = yaml.safe_load(Path(args.config).read_text())
     asd_spec = load_asd(args.asd)

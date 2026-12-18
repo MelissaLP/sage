@@ -1,5 +1,5 @@
 # sage_v2_calibration_corrected.yaml: sage_v2_calibration.yaml with each class's omicron_ratio,
-# r measured with Omicron in run 2 (fit_ratio.py). For the run that checks the correction:
+# k_bar measured with Omicron in run 2 (fit_ratio.py). For the run that checks the correction:
 # make_injections.py --omicron-target injects at the optimal SNR target / omicron_ratio, so Omicron's
 # SNR should come out at the target (launch_all.sh ... target).
 #
@@ -60,7 +60,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.3
     duration: 0.5
-    omicron_ratio: 0.8084  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.8084  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   Tomte:
     # GWForge's Tomte: triangular bursts of ~0.25 s, most power below 64 Hz (Glanzer et al. 2023,
@@ -76,7 +76,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.2
     duration: 1.0
-    omicron_ratio: 0.8911  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.8911  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   BlipLowFrequency:
     # Gravity Spy's Blip_Low_Frequency, with the Blip's phases (our assumption). O3a: 0.45/h at H1,
@@ -91,7 +91,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 4.8
     duration: 0.5
-    omicron_ratio: 0.8621  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.8621  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   ScatteredLight:
     # Gravity Spy's Scattered_Light as ArchEnemy arches (Tolley et al. 2023, CQG 40 165005, arXiv:2301.10491).
@@ -111,7 +111,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
-    omicron_ratio: 0.5074  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.5074  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   KoiFish:
     # Gravity Spy's Koi_Fish: loud, broadband bursts. O3a: 2.28/h at H1, 1.43/h at L1; peak
@@ -126,7 +126,7 @@ classes:
     snr_range: [20.0, 1000.0]
     snr_index: 1.35
     duration: 0.5
-    omicron_ratio: 0.8505  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.8505  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   # McGAN's training shapes (McGinn et al. 2021, CQG 38 155005): no Gravity Spy counterpart, so
   # rate 0 (never drawn). Give them a rate or a weight to use them.
@@ -138,7 +138,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.2
     duration: 1.0
-    omicron_ratio: 0.8738  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.8738  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   WhiteNoiseBurst:
     generator: white_noise_burst
@@ -148,7 +148,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.2
     duration: 1.0
-    omicron_ratio: 0.4946  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.4946  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   GaussianBlip:
     generator: gaussian_blip
@@ -157,7 +157,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.2
     duration: 1.0
-    omicron_ratio: 0.9430  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.9430  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   SineGaussian:
     # Calibration only, not in v2's data: McGAN's sine-Gaussian, as in eucaif/glitch_frames (random phase)
@@ -168,7 +168,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 0.0
     duration: 1.0
-    omicron_ratio: 0.9576  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.9576  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   # Calibration only, not in v2's data: v2.4's ScatteredLight with a fixed set of arches (sage/data/noise/
   # ANALYTIC_GLITCHES.md), one arch, harmonics stacked at k f_f (H2, H3) or trains of arches one T apart
@@ -184,7 +184,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
-    omicron_ratio: 0.6903  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.6903  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   ScatteredLightH2:
     generator: scattered_light_arch
@@ -197,7 +197,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
-    omicron_ratio: 0.4703  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.4703  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   ScatteredLightH3:
     generator: scattered_light_arch
@@ -210,7 +210,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 3.6
-    omicron_ratio: 0.4003  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.4003  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   ScatteredLightT2:
     generator: scattered_light_arch
@@ -223,7 +223,7 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 7.1
-    omicron_ratio: 0.5133  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.5133  # fit_ratio.py: k_bar of run 2 (Omicron)
 
   ScatteredLightT3:
     generator: scattered_light_arch
@@ -236,4 +236,4 @@ classes:
     snr_range: [5.0, 200.0]
     snr_index: 2.4
     duration: 10.6
-    omicron_ratio: 0.4241  # fit_ratio.py: r of run 2 (Omicron)
+    omicron_ratio: 0.4241  # fit_ratio.py: k_bar of run 2 (Omicron)
