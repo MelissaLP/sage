@@ -2,8 +2,8 @@
 # nodes see the frames on /ceph but neither /home nor /scratch: everything goes by file transfer. Written for
 # launch_real.sh's DAG, whose VARS give the values below (no defaults, so a missing one fails loudly):
 #   stage, args        real_node.sh's stage and its arguments
-#   container          the image on OSDF staging (frames: sage_cpu_v2.sif, sgnax: sgnax.sif); left out for the nodes
-#                      that use igwn from CVMFS (omicron, match)
+# Without a container: the nodes that use igwn from CVMFS (omicron, match). The nodes in an image (frames, sgnax) use
+# real_image.sub, which sets container_image and includes this file.
 #   dir                the node's folder on ldas-osg (initialdir): relative inputs come from it, outputs go back to it
 #   inputs, outputs    transfer_input_files and transfer_output_files
 #   memory, disk, logs requests, and the folder of the .out/.err files
@@ -13,9 +13,6 @@ HERE       = $ENV(HOME)/sage/eucaif/omicron_calibration
 universe   = vanilla
 executable = $(HERE)/real_node.sh
 arguments  = "$(stage) $(args)"
-if defined container
-  container_image = osdf:///igwn/cit/staging/melissa.lopez/containers/$(container)
-endif
 # OSDF staging (the images) is read with a token
 use_oauth_services = scitokens
 

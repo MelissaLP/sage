@@ -61,7 +61,7 @@ for source in "$RUN"/*/gaps/source.txt; do
         # a seed per set and chunk, so no two chunks draw the same glitches
         seed=$((set_number * 1000 + i))
         cat >> "$DAG" << EOF
-JOB FRAMES_$node $HERE/real.sub
+JOB FRAMES_$node $HERE/real_image.sub
 VARS FRAMES_$node stage="frames" args="$i $seed $CONFIG_NAME $ifo" container="sage_cpu_v2.sif"
 VARS FRAMES_$node dir="$set_dir" logs="$RUN/logs" memory="4GB" disk="4GB" outputs="chunk_$i"
 VARS FRAMES_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, gaps/gaps_chunk_$i.csv"
@@ -72,7 +72,7 @@ VARS OMICRON_$node stage="omicron" args="$i" dir="$chunk" logs="$RUN/logs" memor
 VARS OMICRON_$node inputs="frames, segments.txt, control.lcf, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py"
 VARS OMICRON_$node outputs="omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt"
 RETRY OMICRON_$node 2
-JOB SGNAX_$node $HERE/real.sub
+JOB SGNAX_$node $HERE/real_image.sub
 VARS SGNAX_$node stage="sgnax" args="$i" container="sgnax.sif" dir="$chunk" logs="$RUN/logs" memory="4GB" disk="4GB"
 VARS SGNAX_$node inputs="frames, $HERE/run_sgnax.sh" outputs="sgnax_$i"
 RETRY SGNAX_$node 2
