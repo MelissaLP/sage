@@ -87,7 +87,8 @@ def frame_files_of_type(gaps: pd.DataFrame, observatory: str, frametype: str) ->
     """Return, for each gap, the files of one frame type covering its stretch joined by ";", or "" if some of it is
     missing."""
     first, last = int(gaps["start"].min()), int(gaps["start"].max()) + STRETCH
-    urls = find_urls(observatory, frametype, first, last, urltype="file")
+    # the query spans the whole run, so it has gaps between science segments; coverage is checked per stretch below
+    urls = find_urls(observatory, frametype, first, last, urltype="file", on_gaps="ignore")
     spans = []
     for url in urls:
         path = urlparse(url).path
