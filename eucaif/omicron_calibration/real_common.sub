@@ -1,0 +1,38 @@
+# HTCondor: one node of the real-noise calibration DAG (real_node.sh), on the IGWN pool kept at CIT, whose execute
+# nodes see the frames on /ceph but neither /home nor /scratch: everything goes by file transfer. Written for
+# launch_real.sh's DAG, whose VARS give the values below (no defaults, so a missing one fails loudly):
+#   stage, args        real_node.sh's stage and its arguments
+#   dir                the node's folder on ldas-osg (initialdir): relative inputs come from it, outputs go back to it
+#   inputs, outputs    transfer_input_files and transfer_output_files
+#   memory, disk, logs requests, and the folder of the .out/.err files
+# Without a container: the nodes that use igwn from CVMFS (omicron, match). The nodes in an image (frames, sgnax) use
+# real_image.sub, which sets container_image. Both include this file and end with queue (HTCondor refuses a queue
+# statement inside an included file).
+
+HERE       = $ENV(HOME)/sage/eucaif/omicron_calibration
+
+universe   = vanilla
+executable = $(HERE)/real_node.sh
+arguments  = "$(stage) $(args)"
+# OSDF staging (the images) is read with a token
+use_oauth_services = scitokens
+
+initialdir              = $(dir)
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(inputs)
+transfer_output_files   = $(outputs)
+
+MY.DESIRED_Sites = "LIGO-CIT"
+# Omicron's build needs x86-64-v3 (launch_omicron.sh); CIT's nodes have it (test_osg.sub)
+requirements     = (Arch == "X86_64") && (Microarch >= "x86_64-v3")
+
+output         = $(logs)/$(stage)_$(JOB).out
+error          = $(logs)/$(stage)_$(JOB).err
+log            = $(logs)/real.log
+request_cpus   = 1
+request_memory = $(memory)
+request_disk   = $(disk)
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez

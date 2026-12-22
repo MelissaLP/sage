@@ -1,6 +1,7 @@
 # HTCondor: a node of the real-noise calibration DAG that runs in an image on OSDF staging (frames: sage_cpu_v2.sif,
-# sgnax: sgnax.sif, from the DAG's VARS container), otherwise real.sub. A plain macro, not "if defined container" in
-# real.sub: DAGMan adds its VARS after the submit file is read, so such an "if" never saw them and the jobs ran in
-# the glidein's default image, without python (22 Dec 2026).
+# sgnax: sgnax.sif, from the DAG's VARS container), otherwise as real.sub (both include real_common.sub). A plain
+# macro, not "if defined container": DAGMan adds its VARS after the submit file is read, so such an "if" never saw
+# them and the jobs ran in the glidein's default image, without python (22 Dec 2026).
 container_image = osdf:///igwn/cit/staging/melissa.lopez/containers/$(container)
-include : $ENV(HOME)/sage/eucaif/omicron_calibration/real.sub
+include : $ENV(HOME)/sage/eucaif/omicron_calibration/real_common.sub
+queue
