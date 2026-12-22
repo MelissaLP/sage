@@ -1,6 +1,6 @@
 """
-Choose the clean gaps of real L1 noise where the real-noise calibration injects its glitches (README.md, Section 9.2),
-and split them into chunks, one list per chunk for make_injections.py --gaps.
+Choose the clean gaps of one detector's real noise, in one observing run, where the real-noise calibration injects
+its glitches (README.md, Section 9.2), and split them into chunks, one list per chunk for make_injections.py --gaps.
 
 The gaps are those of gwpy-experiments' dq_data, version v3: stretches between consecutive production Omicron
 triggers whose whitened Q-transform passes the Gaussianity test (p-value above P_VALUE). One glitch goes at the centre
@@ -11,21 +11,24 @@ omicron_production.ini), so Omicron estimates the spectrum from as much real dat
   the longest glitch down, so the long scattered-light trains get the long gaps; within a class the gaps are drawn at
   random (seeded).
 - Each stretch must lie in frames on disk, of one frame type; the frames are found with one datafind query per frame
-  type, on the submit host. The strain is v3's (dq_data), each run on its production triggers' channel (SOURCES):
-  O3 the online GDS-CALIB_STRAIN (L1_HOFT_C00), O4 GDS-CALIB_STRAIN_CLEAN (L1_HOFT_C00_AR, else L1_HOFT_C00).
+  type, on the submit host. The strain is v3's (dq_data), on the production triggers' channel (SOURCES): H1 and L1
+  in O3 the online GDS-CALIB_STRAIN (<ifo>_HOFT_C00), in O4 GDS-CALIB_STRAIN_CLEAN (<ifo>_HOFT_C00_AR, else C00); V1
+  Hrec_hoft_16384Hz (V1Online, else HoftOnline), float32 on disk, which make_injections.py converts to float64.
 - Within a chunk no two stretches overlap (Omicron analyses a chunk's frames together); across chunks they may.
 
-Run on ldas-osg, in the igwn environment (gwdatafind, with the site's GWDATAFIND_SERVER):
+Run on ldas-osg, in the igwn environment (gwdatafind, with the site's GWDATAFIND_SERVER), once per set (a run and
+a detector), each into its own folder <calibration>/<name>/<run>_<ifo>, which launch_real.sh then finds:
 
     python eucaif/omicron_calibration/select_gaps.py \\
-        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_L1_v3.csv \\
-        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_L1_v3.csv \\
+        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_H1_v3.csv \\
+        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_H1_v3.csv \\
         --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 20 \\
-        --run O3 --out-dir /scratch/melissa.lopez/calibration/run4_real
+        --run O3 --ifo H1 --out-dir /scratch/melissa.lopez/calibration/run4_real/O3_H1
 
-For O4: the O4a and O4b tables (dq_data has no O4c), --run O4, another --out-dir (e.g. run4_real_o4).
+For O4: the O4a and O4b tables (dq_data has no O4c; V1 has no O4a), --run O4.
 
-Output: <out-dir>/gaps/gaps_chunk_<i>.csv, one row per glitch: cls, gap_start, gap_end, centre, start (the stretch's
+Output: <out-dir>/gaps/source.txt (detector, channel, first frame type: for launch_real.sh) and
+<out-dir>/gaps/gaps_chunk_<i>.csv, one row per glitch: cls, gap_start, gap_end, centre, start (the stretch's
 first GPS second), channel (the strain channel to read), frames (the frame files covering the stretch, separated by
 ";").
 """
@@ -43,10 +46,14 @@ from gwdatafind import find_urls
 P_VALUE = 0.05  # a gap is clean above this (dq_data's threshold)
 STRETCH = 124  # s, one Omicron chunk (omicron_production.ini, chunk-duration)
 MARGIN = 0.5  # s kept free between the glitch's ends and the gap's ends
-# v3's strain per run (dq_data's clean_data_utils): the channel and its frame types, in order of preference
+# v3's strain per (detector, run), as dq_data's clean_data_utils: the channel and its frame types, preferred first
 SOURCES = {
-    "O3": ("L1:GDS-CALIB_STRAIN", ["L1_HOFT_C00"]),
-    "O4": ("L1:GDS-CALIB_STRAIN_CLEAN", ["L1_HOFT_C00_AR", "L1_HOFT_C00"]),
+    ("H1", "O3"): ("H1:GDS-CALIB_STRAIN", ["H1_HOFT_C00"]),
+    ("H1", "O4"): ("H1:GDS-CALIB_STRAIN_CLEAN", ["H1_HOFT_C00_AR", "H1_HOFT_C00"]),
+    ("L1", "O3"): ("L1:GDS-CALIB_STRAIN", ["L1_HOFT_C00"]),
+    ("L1", "O4"): ("L1:GDS-CALIB_STRAIN_CLEAN", ["L1_HOFT_C00_AR", "L1_HOFT_C00"]),
+    ("V1", "O3"): ("V1:Hrec_hoft_16384Hz", ["V1Online", "HoftOnline"]),
+    ("V1", "O4"): ("V1:Hrec_hoft_16384Hz", ["V1Online", "HoftOnline"]),
 }
 
 
@@ -64,23 +71,23 @@ def clean_gaps(tables: list) -> pd.DataFrame:
     return gaps.sort_values("centre").reset_index(drop=True)
 
 
-def frame_files(gaps: pd.DataFrame, frametypes: list) -> list:
+def frame_files(gaps: pd.DataFrame, observatory: str, frametypes: list) -> list:
     """Return, for each gap, the frame files covering its stretch joined by ";", from the first frame type that covers
     all of it, or "" if none does."""
     covering = [""] * len(gaps)
     for frametype in frametypes:
-        found = frame_files_of_type(gaps, frametype)
+        found = frame_files_of_type(gaps, observatory, frametype)
         for row, paths in enumerate(found):
             if covering[row] == "":
                 covering[row] = paths
     return covering
 
 
-def frame_files_of_type(gaps: pd.DataFrame, frametype: str) -> list:
+def frame_files_of_type(gaps: pd.DataFrame, observatory: str, frametype: str) -> list:
     """Return, for each gap, the files of one frame type covering its stretch joined by ";", or "" if some of it is
     missing."""
     first, last = int(gaps["start"].min()), int(gaps["start"].max()) + STRETCH
-    urls = find_urls("L", frametype, first, last, urltype="file")
+    urls = find_urls(observatory, frametype, first, last, urltype="file")
     spans = []
     for url in urls:
         path = urlparse(url).path
@@ -146,22 +153,25 @@ def main() -> None:
     parser.add_argument("--per-class", type=int, default=1000)
     parser.add_argument("--chunks", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--run", choices=sorted(SOURCES), required=True, help="the observing run of the tables")
+    parser.add_argument("--run", choices=["O3", "O4"], required=True, help="the observing run of the tables")
+    parser.add_argument("--ifo", choices=["H1", "L1", "V1"], required=True, help="the detector of the tables")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
     classes = yaml.safe_load(Path(args.config).read_text())
     durations = {name: float(c["duration"]) for name, c in classes["classes"].items()}
     gaps = clean_gaps(args.tables)
-    channel, frametypes = SOURCES[args.run]
+    channel, frametypes = SOURCES[(args.ifo, args.run)]
     gaps["channel"] = channel
-    gaps["frames"] = frame_files(gaps, frametypes)
+    gaps["frames"] = frame_files(gaps, args.ifo[0], frametypes)
     on_disk = gaps[gaps["frames"] != ""].reset_index(drop=True)
     print(f"{len(gaps)} clean gaps, {len(on_disk)} with their {STRETCH} s stretch in {' or '.join(frametypes)} frames")
     chosen = assign_classes(on_disk, durations, args.per_class, args.seed)
 
     out = args.out_dir / "gaps"
     out.mkdir(parents=True, exist_ok=True)
+    # what launch_real.sh needs for this set's Omicron settings (the control's channel and frame type)
+    (out / "source.txt").write_text(f"{args.ifo} {channel} {frametypes[0]}\n")
     columns = ["cls", "gap_start", "gap_end", "centre", "start", "channel", "frames"]
     for chunk, rows in enumerate(split_chunks(chosen, args.chunks)):
         rows[columns].to_csv(out / f"gaps_chunk_{chunk}.csv", index=False)

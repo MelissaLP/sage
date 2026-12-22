@@ -890,16 +890,20 @@ v3 (O3a and O3b L1, p > 0.05; a class's glitch must fit its gap with 0.5 s to sp
 first) and splits them into 20 chunks. Each glitch goes at the centre of its gap, in 124 s of real
 `L1:GDS-CALIB_STRAIN` (`L1_HOFT_C00`) centred on it, one Omicron chunk; its SNR is set against the median Welch ASD
 (4 s, 50 %) of those 124 s (`make_injections.py --gaps`). A clean gap has no production trigger, so chance matches
-are measured directly: Omicron on the original strain at the same times (`omicron_production_c00.ini`,
+are measured directly: Omicron on the original strain at the same times (`omicron_control.ini`,
 `run_omicron.py --cache --segments`), the control that `match_triggers.py --control` reads. The DAG
 (`launch_real.sh`, `real.sub`, `real_node.sh`) runs on the IGWN pool at CIT, everything by file transfer: per chunk
 FRAMES (SAGE's image), then OMICRON (`igwn-py311-20261013`, the newest igwn environment with pyomicron) and SGNAX
 (sgnax's image), then one MATCH. Frames in `/scratch`, results in `~/GANs/omicron_calibration/<run>`. A limitation by
 construction: clean gaps are quieter than average, so this tests the spectrum estimate in real noise, not confusion
 with an overlapping real glitch.
-O4 runs the same way (`select_gaps.py --run O4` on the O4a and O4b tables, `launch_real.sh <name> 20 <config> O4`):
-v3's O4 strain is `L1:GDS-CALIB_STRAIN_CLEAN` (`L1_HOFT_C00_AR`, else `L1_HOFT_C00`), with its own control
-(`omicron_production_o4.ini`).
+The same runs on O4 and on H1 and V1: `select_gaps.py --run O3|O4 --ifo H1|L1|V1` prepares one set per run and
+detector, each on v3's strain (H1 and L1: `GDS-CALIB_STRAIN` from C00 in O3, `GDS-CALIB_STRAIN_CLEAN` from `_AR` or
+C00 in O4; V1: `Hrec_hoft_16384Hz` from `V1Online`, float32 converted to float64; no V1 in O4a), and
+`launch_real.sh` puts every set into one flat DAG, one MATCH per set. Every detector gets the same Omicron settings
+(`omicron_production.ini`, with the set's channels: `launch_real.sh` writes `omicron_injected.ini` and
+`omicron_control.ini`), so between sets only the background noise changes: a choice, rather than Virgo's own
+production settings. Rates play no part: each class gets a fixed number of glitches.
 
 ## 10. Limitations
 

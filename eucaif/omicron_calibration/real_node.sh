@@ -3,8 +3,9 @@
 # node gets its inputs by file transfer (CIT's execute nodes see /ceph, not /home or /scratch) and leaves its outputs
 # at the top of its scratch folder, named by chunk so the match node can take every chunk's files side by side.
 #
-#   real_node.sh frames  <chunk> <seed> <config>  SAGE's image: real frames with glitches -> chunk_<i>/
-#   real_node.sh omicron <chunk> <control ini>    igwn env: Omicron on the frames, and on the original strain (control)
+#   real_node.sh frames  <chunk> <seed> <config> <ifo>   SAGE's image: real frames with glitches -> chunk_<i>/
+#   real_node.sh omicron <chunk>       igwn env: Omicron on the frames, and on the original strain (control), with the
+#                                      set's omicron_injected.ini and omicron_control.ini (launch_real.sh writes them)
 #   real_node.sh sgnax   <chunk>                  sgnax's image: sgnax on the frames -> sgnax_<i>/
 #   real_node.sh match   <chunks> <config>        igwn env: every chunk matched, per pipeline -> results_*/
 set -euo pipefail
@@ -26,21 +27,21 @@ activate_igwn() {
 }
 
 frames() {
-    local chunk=$1 seed=$2 config=$3
+    local chunk=$1 seed=$2 config=$3 ifo=$4
     # the sage package came with the job; the image's python is on PATH
     export PYTHONPATH=$PWD OMP_NUM_THREADS=1
-    python make_injections.py --config "$config" --gaps "gaps_chunk_${chunk}.csv" --omicron-target --f-low 10 \
-        --seed "$seed" --out-dir "chunk_${chunk}"
+    python make_injections.py --config "$config" --gaps "gaps_chunk_${chunk}.csv" --ifo "$ifo" --omicron-target \
+        --f-low 10 --seed "$seed" --out-dir "chunk_${chunk}"
     cp "chunk_${chunk}/injections.csv" "chunk_${chunk}/injections_${chunk}.csv"
     echo "frames: $(du -sh "chunk_${chunk}/frames" | cut -f1)"
 }
 
 omicron() {
-    local chunk=$1 control_ini=$2
+    local chunk=$1
     activate_igwn
-    python run_omicron.py frames --ini omicron_production.ini --out-dir omicron_out
+    python run_omicron.py frames --ini omicron_injected.ini --out-dir omicron_out
     # the control: the original strain at the same times (from /ceph), where a trigger at an injection's time is noise
-    python run_omicron.py --cache control.lcf --segments segments.txt --ini "$control_ini" \
+    python run_omicron.py --cache control.lcf --segments segments.txt --ini omicron_control.ini \
         --out-dir control_out
     python pack_triggers.py "omicron_out/*/*.h5" --out "omicron_triggers_${chunk}.h5"
     python pack_triggers.py "control_out/*/*.h5" --out "omicron_control_${chunk}.h5"

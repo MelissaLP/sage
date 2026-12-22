@@ -165,7 +165,7 @@ def write_real_frames(args: argparse.Namespace, population: GlitchPopulation) ->
     rows, cache, segments, originals = [], [], [], set()
     for number, gap in enumerate(gaps.itertuples()):
         paths = gap.frames.split(";")
-        channel = getattr(gap, "channel", REAL_CHANNEL)  # O4: GDS-CALIB_STRAIN_CLEAN (select_gaps.py --run O4)
+        channel = getattr(gap, "channel", REAL_CHANNEL)  # select_gaps.py's, per run and detector
         noise, asd = read_stretch(paths, int(gap.start), channel)
         events = frame_events(population, [(gap.centre - gap.start, gap.cls)], args.ifo, generator,
                               tuple(args.snr_range), args.omicron_target)
