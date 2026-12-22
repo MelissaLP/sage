@@ -28,13 +28,13 @@ Data
 Real noise (``--gaps``, README.md Section 9.2)
 ----------------------------------------------
 With ``--gaps gaps_chunk_<i>.csv`` (select_gaps.py) the noise is real L1 strain instead: for each row, ``STRETCH`` s of
-``L1:GDS-CALIB_STRAIN`` (v3's O3 strain, the production triggers' channel) centred on a clean gap, read from the
-frames the row lists, with one glitch of the row's class at the gap's centre. Its SNR is set against the stretch's
-own ASD, the median Welch estimate (4 s Hann windows, 50 % overlap) of those 124 s with their real glitches in: a
-choice, the PSD a search would estimate there (Omicron estimates its own from the same chunk). Each stretch is one
-frame, so one Omicron chunk. --per-class, --frame-duration, --gap, --spacing, --margin, --asd and --gps-start are
-not used. Also written: ``control.lcf``, the paths of the original frames, for Omicron on the same times without the
-glitch (run_omicron.py --cache --segments).
+the row's channel (v3's strain, the production triggers' channel: O3 ``L1:GDS-CALIB_STRAIN``, O4
+``L1:GDS-CALIB_STRAIN_CLEAN``) centred on a clean gap, read from the frames the row lists, with one glitch of the row's
+class at the gap's centre. Its SNR is set against the stretch's own ASD, the median Welch estimate (4 s Hann windows, 50
+% overlap) of those 124 s with their real glitches in: a choice, the PSD a search would estimate there (Omicron
+estimates its own from the same chunk). Each stretch is one frame, so one Omicron chunk. --per-class, --frame-duration,
+--gap, --spacing, --margin, --asd and --gps-start are not used. Also written: ``control.lcf``, the paths of the original
+frames, for Omicron on the same times without the glitch (run_omicron.py --cache --segments).
 
 Output (``--out-dir``)
 ----------------------
@@ -139,19 +139,19 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-REAL_CHANNEL = "L1:GDS-CALIB_STRAIN"  # v3's O3 strain (dq_data), the production Omicron triggers' channel
+REAL_CHANNEL = "L1:GDS-CALIB_STRAIN"  # v3's O3 strain (dq_data); select_gaps.py's channel column, if any, wins
 STRETCH = 124  # s, one Omicron chunk, as select_gaps.py
 
 
-def read_stretch(paths: list, start: int) -> tuple:
+def read_stretch(paths: list, start: int, channel: str = REAL_CHANNEL) -> tuple:
     """Return STRETCH s of real strain from ``start`` (float64 tensor) and its median Welch ASD on 0..fs/2."""
     from gwpy.timeseries import TimeSeries
 
-    data = TimeSeries.read(paths, REAL_CHANNEL, start=start, end=start + STRETCH)
+    data = TimeSeries.read(paths, channel, start=start, end=start + STRETCH)
     # float32 strain (as Virgo's) would make the PSD underflow to 0 (dq_data, a17252b): always work in float64
     data = data.astype("float64")
     if data.sample_rate.value != SAMPLE_RATE:
-        raise ValueError(f"{REAL_CHANNEL} at {data.sample_rate}, expected {SAMPLE_RATE} Hz")
+        raise ValueError(f"{channel} at {data.sample_rate}, expected {SAMPLE_RATE} Hz")
     asd = data.asd(fftlength=4, overlap=2, method="median", window="hann")
     return torch.as_tensor(data.value).reshape(1, 1, -1), torch.as_tensor(asd.value)
 
@@ -165,7 +165,8 @@ def write_real_frames(args: argparse.Namespace, population: GlitchPopulation) ->
     rows, cache, segments, originals = [], [], [], set()
     for number, gap in enumerate(gaps.itertuples()):
         paths = gap.frames.split(";")
-        noise, asd = read_stretch(paths, int(gap.start))
+        channel = getattr(gap, "channel", REAL_CHANNEL)  # O4: GDS-CALIB_STRAIN_CLEAN (select_gaps.py --run O4)
+        noise, asd = read_stretch(paths, int(gap.start), channel)
         events = frame_events(population, [(gap.centre - gap.start, gap.cls)], args.ifo, generator,
                               tuple(args.snr_range), args.omicron_target)
         strain = population.apply(noise, asd, [events], f_low=args.f_low).reshape(-1).numpy()
@@ -183,7 +184,7 @@ def write_real_frames(args: argparse.Namespace, population: GlitchPopulation) ->
     (out / "sage.lcf").write_text("\n".join(cache) + "\n")
     (out / "control.lcf").write_text("\n".join(sorted(originals)) + "\n")  # paths, for run_omicron.py --cache
     np.savetxt(out / "segments.txt", np.array(segments), fmt="%.1f", header="start end (GPS)")
-    print(f"{len(rows)} glitches in {len(gaps)} frames of {STRETCH} s of real {REAL_CHANNEL}")
+    print(f"{len(rows)} glitches in {len(gaps)} frames of {STRETCH} s of real strain")
 
 
 def main():

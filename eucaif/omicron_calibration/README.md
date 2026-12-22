@@ -897,6 +897,9 @@ FRAMES (SAGE's image), then OMICRON (`igwn-py311-20261013`, the newest igwn envi
 (sgnax's image), then one MATCH. Frames in `/scratch`, results in `~/GANs/omicron_calibration/<run>`. A limitation by
 construction: clean gaps are quieter than average, so this tests the spectrum estimate in real noise, not confusion
 with an overlapping real glitch.
+O4 runs the same way (`select_gaps.py --run O4` on the O4a and O4b tables, `launch_real.sh <name> 20 <config> O4`):
+v3's O4 strain is `L1:GDS-CALIB_STRAIN_CLEAN` (`L1_HOFT_C00_AR`, else `L1_HOFT_C00`), with its own control
+(`omicron_production_o4.ini`).
 
 ## 10. Limitations
 

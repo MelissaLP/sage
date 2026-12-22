@@ -4,7 +4,7 @@
 # at the top of its scratch folder, named by chunk so the match node can take every chunk's files side by side.
 #
 #   real_node.sh frames  <chunk> <seed> <config>  SAGE's image: real frames with glitches -> chunk_<i>/
-#   real_node.sh omicron <chunk>                  igwn env: Omicron on the frames, and on the original strain (control)
+#   real_node.sh omicron <chunk> <control ini>    igwn env: Omicron on the frames, and on the original strain (control)
 #   real_node.sh sgnax   <chunk>                  sgnax's image: sgnax on the frames -> sgnax_<i>/
 #   real_node.sh match   <chunks> <config>        igwn env: every chunk matched, per pipeline -> results_*/
 set -euo pipefail
@@ -36,11 +36,11 @@ frames() {
 }
 
 omicron() {
-    local chunk=$1
+    local chunk=$1 control_ini=$2
     activate_igwn
     python run_omicron.py frames --ini omicron_production.ini --out-dir omicron_out
     # the control: the original strain at the same times (from /ceph), where a trigger at an injection's time is noise
-    python run_omicron.py --cache control.lcf --segments segments.txt --ini omicron_production_c00.ini \
+    python run_omicron.py --cache control.lcf --segments segments.txt --ini "$control_ini" \
         --out-dir control_out
     python pack_triggers.py "omicron_out/*/*.h5" --out "omicron_triggers_${chunk}.h5"
     python pack_triggers.py "control_out/*/*.h5" --out "omicron_control_${chunk}.h5"

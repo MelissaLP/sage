@@ -10,7 +10,9 @@ omicron_production.ini), so Omicron estimates the spectrum from as much real dat
 - A class's glitch must fit in its gap: duration (the config's) + 2 * MARGIN <= gap length. Classes are served from
   the longest glitch down, so the long scattered-light trains get the long gaps; within a class the gaps are drawn at
   random (seeded).
-- Each stretch must lie in frames on disk; the frames are found with one datafind query per run, on the submit host.
+- Each stretch must lie in frames on disk, of one frame type; the frames are found with one datafind query per frame
+  type, on the submit host. The strain is v3's (dq_data), each run on its production triggers' channel (SOURCES):
+  O3 the online GDS-CALIB_STRAIN (L1_HOFT_C00), O4 GDS-CALIB_STRAIN_CLEAN (L1_HOFT_C00_AR, else L1_HOFT_C00).
 - Within a chunk no two stretches overlap (Omicron analyses a chunk's frames together); across chunks they may.
 
 Run on ldas-osg, in the igwn environment (gwdatafind, with the site's GWDATAFIND_SERVER):
@@ -19,10 +21,13 @@ Run on ldas-osg, in the igwn environment (gwdatafind, with the site's GWDATAFIND
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_L1_v3.csv \\
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_L1_v3.csv \\
         --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 20 \\
-        --out-dir /scratch/melissa.lopez/calibration/run4_real
+        --run O3 --out-dir /scratch/melissa.lopez/calibration/run4_real
+
+For O4: the O4a and O4b tables (dq_data has no O4c), --run O4, another --out-dir (e.g. run4_real_o4).
 
 Output: <out-dir>/gaps/gaps_chunk_<i>.csv, one row per glitch: cls, gap_start, gap_end, centre, start (the stretch's
-first GPS second), frames (the frame files covering the stretch, separated by ";").
+first GPS second), channel (the strain channel to read), frames (the frame files covering the stretch, separated by
+";").
 """
 
 import argparse
@@ -38,7 +43,11 @@ from gwdatafind import find_urls
 P_VALUE = 0.05  # a gap is clean above this (dq_data's threshold)
 STRETCH = 124  # s, one Omicron chunk (omicron_production.ini, chunk-duration)
 MARGIN = 0.5  # s kept free between the glitch's ends and the gap's ends
-FRAMETYPE = "L1_HOFT_C00"  # v3's O3 strain: the online GDS-CALIB_STRAIN, the production triggers' channel
+# v3's strain per run (dq_data's clean_data_utils): the channel and its frame types, in order of preference
+SOURCES = {
+    "O3": ("L1:GDS-CALIB_STRAIN", ["L1_HOFT_C00"]),
+    "O4": ("L1:GDS-CALIB_STRAIN_CLEAN", ["L1_HOFT_C00_AR", "L1_HOFT_C00"]),
+}
 
 
 def clean_gaps(tables: list) -> pd.DataFrame:
@@ -55,10 +64,23 @@ def clean_gaps(tables: list) -> pd.DataFrame:
     return gaps.sort_values("centre").reset_index(drop=True)
 
 
-def frame_files(gaps: pd.DataFrame) -> list:
-    """Return, for each gap, the frame files covering its stretch joined by ";", or "" if some of it is missing."""
+def frame_files(gaps: pd.DataFrame, frametypes: list) -> list:
+    """Return, for each gap, the frame files covering its stretch joined by ";", from the first frame type that covers
+    all of it, or "" if none does."""
+    covering = [""] * len(gaps)
+    for frametype in frametypes:
+        found = frame_files_of_type(gaps, frametype)
+        for row, paths in enumerate(found):
+            if covering[row] == "":
+                covering[row] = paths
+    return covering
+
+
+def frame_files_of_type(gaps: pd.DataFrame, frametype: str) -> list:
+    """Return, for each gap, the files of one frame type covering its stretch joined by ";", or "" if some of it is
+    missing."""
     first, last = int(gaps["start"].min()), int(gaps["start"].max()) + STRETCH
-    urls = find_urls("L", FRAMETYPE, first, last, urltype="file")
+    urls = find_urls("L", frametype, first, last, urltype="file")
     spans = []
     for url in urls:
         path = urlparse(url).path
@@ -124,20 +146,23 @@ def main() -> None:
     parser.add_argument("--per-class", type=int, default=1000)
     parser.add_argument("--chunks", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--run", choices=sorted(SOURCES), required=True, help="the observing run of the tables")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
     classes = yaml.safe_load(Path(args.config).read_text())
     durations = {name: float(c["duration"]) for name, c in classes["classes"].items()}
     gaps = clean_gaps(args.tables)
-    gaps["frames"] = frame_files(gaps)
+    channel, frametypes = SOURCES[args.run]
+    gaps["channel"] = channel
+    gaps["frames"] = frame_files(gaps, frametypes)
     on_disk = gaps[gaps["frames"] != ""].reset_index(drop=True)
-    print(f"{len(gaps)} clean gaps, {len(on_disk)} with their {STRETCH} s stretch in {FRAMETYPE} frames")
+    print(f"{len(gaps)} clean gaps, {len(on_disk)} with their {STRETCH} s stretch in {' or '.join(frametypes)} frames")
     chosen = assign_classes(on_disk, durations, args.per_class, args.seed)
 
     out = args.out_dir / "gaps"
     out.mkdir(parents=True, exist_ok=True)
-    columns = ["cls", "gap_start", "gap_end", "centre", "start", "frames"]
+    columns = ["cls", "gap_start", "gap_end", "centre", "start", "channel", "frames"]
     for chunk, rows in enumerate(split_chunks(chosen, args.chunks)):
         rows[columns].to_csv(out / f"gaps_chunk_{chunk}.csv", index=False)
         print(f"chunk {chunk}: {len(rows)} glitches")

@@ -9,11 +9,11 @@
 # 30 days); MATCH writes what the plots need into ~/GANs/omicron_calibration/<name>. It does not submit: it prints
 # the command.
 #
-#   bash launch_real.sh <name> [chunks] [config]
-#   bash launch_real.sh run4_real 20 eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml
+#   bash launch_real.sh <name> [chunks] [config] [O3|O4]   (the run select_gaps.py was given, for the control)
+#   bash launch_real.sh run4_real 20 eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml O3
 set -eo pipefail
 
-NAME=${1:?usage: launch_real.sh <name> [chunks] [config]}
+NAME=${1:?usage: launch_real.sh <name> [chunks] [config] [O3|O4]}
 CHUNKS=${2:-20}
 CONFIG=${3:-eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml}
 SAGE=$HOME/sage
@@ -21,12 +21,17 @@ HERE=$SAGE/eucaif/omicron_calibration
 RUN=/scratch/melissa.lopez/calibration/$NAME
 RESULTS=$HOME/GANs/omicron_calibration/$NAME
 CONFIG_NAME=$(basename "$CONFIG")
+case "${4:-O3}" in
+    O3) CONTROL_INI=omicron_production_c00.ini ;;
+    O4) CONTROL_INI=omicron_production_o4.ini ;;
+    *) echo "the run must be O3 or O4"; exit 1 ;;
+esac
 MAX_FRAMES=10  # FRAMES nodes at once: each fetches SAGE's image and reads 700 stretches from /ceph
 
 [ -e "$RUN/gaps/gaps_chunk_0.csv" ] || { echo "no $RUN/gaps: run select_gaps.py first"; exit 1; }
 mkdir -p "$RUN/logs" "$RESULTS"
 DAG=$RUN/real.dag
-echo "# real-noise calibration $NAME, $CHUNKS chunks, $CONFIG; made by launch_real.sh" > "$DAG"
+echo "# real-noise calibration $NAME, $CHUNKS chunks, $CONFIG, control $CONTROL_INI; made by launch_real.sh" > "$DAG"
 
 match_inputs="$HERE/match_triggers.py, $HERE/pack_triggers.py, $SAGE/$CONFIG"
 chunk_nodes=""
@@ -40,8 +45,8 @@ VARS FRAMES_$i outputs="chunk_$i" memory="4GB" disk="20GB"
 CATEGORY FRAMES_$i frames
 RETRY FRAMES_$i 2
 JOB OMICRON_$i $HERE/real.sub
-VARS OMICRON_$i stage="omicron" args="$i" dir="$chunk" logs="$RUN/logs" memory="8GB" disk="20GB"
-VARS OMICRON_$i inputs="frames, segments.txt, control.lcf, $HERE/run_omicron.py, $HERE/omicron_production.ini, $HERE/omicron_production_c00.ini, $HERE/pack_triggers.py"
+VARS OMICRON_$i stage="omicron" args="$i $CONTROL_INI" dir="$chunk" logs="$RUN/logs" memory="8GB" disk="20GB"
+VARS OMICRON_$i inputs="frames, segments.txt, control.lcf, $HERE/run_omicron.py, $HERE/omicron_production.ini, $HERE/$CONTROL_INI, $HERE/pack_triggers.py"
 VARS OMICRON_$i outputs="omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt"
 RETRY OMICRON_$i 2
 JOB SGNAX_$i $HERE/real.sub
