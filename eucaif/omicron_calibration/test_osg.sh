@@ -7,6 +7,8 @@
 #
 # Each check prints its result and goes on, so one job shows everything that fails.
 echo "host $(hostname), $(date), stage $1"
+# Python's output into a file is buffered: unbuffered, condor_tail shows how far a job got
+export PYTHONUNBUFFERED=1
 
 frames() {
     local frame=$1

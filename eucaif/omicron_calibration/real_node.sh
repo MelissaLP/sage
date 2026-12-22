@@ -9,6 +9,8 @@
 #   real_node.sh match   <chunks> <config>        igwn env: every chunk matched, per pipeline -> results_*/
 set -euo pipefail
 echo "host $(hostname), $(date), $*"
+# Python's output into a file is buffered: unbuffered, condor_tail shows how far a job got
+export PYTHONUNBUFFERED=1
 
 # the newest igwn environment with pyomicron (run_omicron.py needs it): igwn itself dropped it on 2026-12-16
 IGWN_ENV=igwn-py311-20261013
