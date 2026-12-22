@@ -26,9 +26,9 @@ print('written and read back:', TimeSeries.read('test.gwf', name).duration)" || 
 omicron() {
     echo "== CPU (Omicron's build needs x86-64-v3, i.e. AVX2)"
     grep -m1 -o -w avx2 /proc/cpuinfo || echo "FAILED: no AVX2"
-    echo "== igwn environment"
+    echo "== igwn environment (igwn-py311-20261013: the newest with pyomicron)"
     set +u
-    source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh && conda activate igwn || echo "FAILED: conda"
+    source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh && conda activate igwn-py311-20261013 || echo "FAILED: conda"
     which omicron || echo "FAILED: no omicron"
     python -c "import omicron; print('pyomicron', omicron.__version__)" || echo "FAILED: pyomicron"
 }

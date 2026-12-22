@@ -23,6 +23,8 @@ case "$SNR" in
     target) TARGET_FLAG=(--omicron-target) ;;
     *) echo "snr must be optimal or target, got $SNR"; exit 1 ;;
 esac
+# the newest igwn environment with pyomicron (run_omicron.py needs it): igwn itself dropped it on 2026-12-16
+IGWN_ENV=igwn-py311-20261013
 SCRATCH=$PWD
 OUT=chunk_$SEED
 mkdir -p "$OUT"
@@ -43,7 +45,7 @@ SECONDS=0
     export HDF5_USE_FILE_LOCKING=FALSE MPLCONFIGDIR=$SCRATCH/matplotlib
     set +u  # conda's activation scripts use unset variables
     source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh
-    conda activate igwn
+    conda activate "$IGWN_ENV"
     set -u
     python run_omicron.py injections/frames --ini omicron_production.ini --out-dir omicron_out
 )
@@ -61,7 +63,7 @@ echo "sgnax: ${SECONDS} s"
 (
     set +u
     source /cvmfs/software.igwn.org/conda/etc/profile.d/conda.sh
-    conda activate igwn
+    conda activate "$IGWN_ENV"
     set -u
     python pack_triggers.py "omicron_out/*/*.h5" --out "$OUT/omicron_triggers.h5"
     python pack_triggers.py "injections/frames/*.h5" --out "$OUT/sgnax_triggers.h5"
