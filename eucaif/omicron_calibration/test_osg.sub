@@ -1,0 +1,36 @@
+# HTCondor: the checks of the three nodes of the calibration DAG on the IGWN pool, kept at CIT (test_osg.sh). From
+# ldas-osg, in a folder with logs/; SAGE's repository in ~/sage. One job per stage, each in its own environment:
+#
+#   condor_submit stage=frames  container=sage_cpu_v2.sif ~/sage/eucaif/omicron_calibration/test_osg.sub
+#   condor_submit stage=omicron                           ~/sage/eucaif/omicron_calibration/test_osg.sub
+#   condor_submit stage=sgnax   container=sgnax.sif       ~/sage/eucaif/omicron_calibration/test_osg.sub
+
+HERE  = $ENV(HOME)/sage/eucaif/omicron_calibration
+# an O3 L1 C00 frame on CIT's /ceph (gw_data_find -o L -t L1_HOFT_C00 -s 1250000000 -e 1250000100 -u file)
+frame = /ceph/mirror/frames/O3/hoft/L1/L-L1_HOFT_C00-12499/L-L1_HOFT_C00-1249996800-4096.gwf
+
+universe   = vanilla
+executable = $(HERE)/test_osg.sh
+arguments  = "$(stage) $(frame)"
+if defined container
+  container_image = osdf:///igwn/cit/staging/melissa.lopez/containers/$(container)
+endif
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(HERE)/test_frames.py
+
+MY.DESIRED_Sites = "LIGO-CIT"
+# Omicron's build needs x86-64-v3 (launch_omicron.sh); asked by every stage (if all stay idle, CIT has no such slot)
+requirements = (Arch == "X86_64") && (Microarch >= "x86_64-v3")
+
+output         = logs/test_osg_$(stage).out
+error          = logs/test_osg_$(stage).err
+log            = logs/test_osg.log
+request_cpus   = 1
+request_memory = 2GB
+request_disk   = 2GB
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+queue
