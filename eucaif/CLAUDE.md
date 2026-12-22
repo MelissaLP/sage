@@ -32,6 +32,7 @@ I want to understand and maintain every line of code you write. Readability beat
 - Before a big change, briefly outline the plan and wait for my OK.
 - After making changes, give me a short summary: what changed, where, and why.
 - Make small, focused changes rather than rewriting whole files.
+- Flag every removal before making it: a deleted file, or code taken out of a file (a function, a block, a fallback). Say what goes and why, and show it; never hide a removal inside a larger edit.
 - If something is ambiguous, ask instead of guessing.
 - When something that used to work breaks, first diff the current code against the last version written by me or my
   collaborators, not by Claude (an earlier commit, the original repo or a file I point to; `git log` shows the

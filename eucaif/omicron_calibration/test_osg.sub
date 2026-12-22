@@ -15,6 +15,8 @@ arguments  = "$(stage) $(frame)"
 if defined container
   container_image = osdf:///igwn/cit/staging/melissa.lopez/containers/$(container)
 endif
+# OSDF staging is read with a token, which HTCondor gets for the job (as trencadis's stretches.sub)
+use_oauth_services = scitokens
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
