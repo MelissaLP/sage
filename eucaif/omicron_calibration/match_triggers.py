@@ -140,6 +140,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--reference", default="optimal_snr",
                         help="injections.csv column to compare Omicron's SNR with (omicron_snr_target: the check)")
     parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--control", nargs="*", help="real noise: the control's trigger files (Omicron on the original "
+                        "strain); a match there at an injection's time is noise. Given without files: not measured")
     return parser.parse_args()
 
 
@@ -157,13 +159,21 @@ def main():
     windows = np.array([max(args.min_window, durations[cls] / 2) for cls in injections["cls"]])
     matched = pd.concat([injections, loudest_near(injections["gps"].to_numpy(), triggers, windows)], axis=1)
     matched.to_csv(out / "matched.csv", index=False)
-    # halfway between consecutive injections of a frame nothing was injected: a match there is noise
-    spacing = np.median(np.diff(np.sort(injections["gps"].to_numpy())))
-    empty = loudest_near(injections["gps"].to_numpy() + spacing / 2, triggers, windows)
+    if args.control is None:
+        # Gaussian noise: halfway between consecutive injections of a frame nothing was injected, a match there is noise
+        spacing = np.median(np.diff(np.sort(injections["gps"].to_numpy())))
+        empty = loudest_near(injections["gps"].to_numpy() + spacing / 2, triggers, windows)
+    elif args.control:
+        # real noise (one glitch per frame): the original strain at the injection's time, without the glitch
+        empty = loudest_near(injections["gps"].to_numpy(), read_triggers(args.control), windows)
+    else:
+        empty = pd.DataFrame({"omicron_snr": np.full(len(injections), np.nan)})  # not measured: NaN below
     summary = {}
     for name in sorted(injections["cls"].unique()):
         of_class = (injections["cls"] == name).to_numpy()
         contamination = float(empty["omicron_snr"][of_class].notna().mean())
+        if args.control == []:
+            contamination = float("nan")
         summary[name] = class_summary(matched[of_class].reset_index(drop=True), contamination)
     (out / "calibration.json").write_text(json.dumps(summary, indent=1))
     plot(out / "calibration.png", matched, summary)

@@ -1,0 +1,147 @@
+"""
+Choose the clean gaps of real L1 noise where the real-noise calibration injects its glitches (README.md, Section 9.2),
+and split them into chunks, one list per chunk for make_injections.py --gaps.
+
+The gaps are those of gwpy-experiments' dq_data, version v3: stretches between consecutive production Omicron
+triggers whose whitened Q-transform passes the Gaussianity test (p-value above P_VALUE). One glitch goes at the centre
+of each gap, inside a stretch of STRETCH seconds centred on it: one Omicron chunk (chunk-duration 124 s in
+omicron_production.ini), so Omicron estimates the spectrum from as much real data as in production.
+
+- A class's glitch must fit in its gap: duration (the config's) + 2 * MARGIN <= gap length. Classes are served from
+  the longest glitch down, so the long scattered-light trains get the long gaps; within a class the gaps are drawn at
+  random (seeded).
+- Each stretch must lie in frames on disk; the frames are found with one datafind query per run, on the submit host.
+- Within a chunk no two stretches overlap (Omicron analyses a chunk's frames together); across chunks they may.
+
+Run on ldas-osg, in the igwn environment (gwdatafind, with the site's GWDATAFIND_SERVER):
+
+    python eucaif/omicron_calibration/select_gaps.py \\
+        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_L1_v3.csv \\
+        ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_L1_v3.csv \\
+        --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 20 \\
+        --out-dir /scratch/melissa.lopez/calibration/run4_real
+
+Output: <out-dir>/gaps/gaps_chunk_<i>.csv, one row per glitch: cls, gap_start, gap_end, centre, start (the stretch's
+first GPS second), frames (the frame files covering the stretch, separated by ";").
+"""
+
+import argparse
+import bisect
+from pathlib import Path
+from urllib.parse import urlparse
+
+import numpy as np
+import pandas as pd
+import yaml
+from gwdatafind import find_urls
+
+P_VALUE = 0.05  # a gap is clean above this (dq_data's threshold)
+STRETCH = 124  # s, one Omicron chunk (omicron_production.ini, chunk-duration)
+MARGIN = 0.5  # s kept free between the glitch's ends and the gap's ends
+FRAMETYPE = "L1_HOFT_C00"  # v3's O3 strain: the online GDS-CALIB_STRAIN, the production triggers' channel
+
+
+def clean_gaps(tables: list) -> pd.DataFrame:
+    """Return the clean gaps of the given dq_data tables, with their centre and the start of their stretch."""
+    gaps = []
+    for table in tables:
+        rows = pd.read_csv(table, index_col=0)
+        p_values = pd.to_numeric(rows["p_values"], errors="coerce")
+        gaps.append(rows[p_values > P_VALUE][["start_time", "end_time"]])
+    gaps = pd.concat(gaps, ignore_index=True).rename(columns={"start_time": "gap_start", "end_time": "gap_end"})
+    gaps["centre"] = (gaps["gap_start"] + gaps["gap_end"]) / 2
+    # an integer start keeps the frame names whole seconds (make_injections.py names frames by GPS second)
+    gaps["start"] = np.floor(gaps["centre"]).astype(int) - STRETCH // 2
+    return gaps.sort_values("centre").reset_index(drop=True)
+
+
+def frame_files(gaps: pd.DataFrame) -> list:
+    """Return, for each gap, the frame files covering its stretch joined by ";", or "" if some of it is missing."""
+    first, last = int(gaps["start"].min()), int(gaps["start"].max()) + STRETCH
+    urls = find_urls("L", FRAMETYPE, first, last, urltype="file")
+    spans = []
+    for url in urls:
+        path = urlparse(url).path
+        _, _, gps, duration = Path(path).stem.split("-")
+        spans.append((int(gps), int(gps) + int(duration), path))
+    spans.sort()
+    span_starts = [span[0] for span in spans]
+    covering = []
+    for start in gaps["start"]:
+        end = start + STRETCH
+        # the files that can overlap [start, end): from the last one starting at or before start
+        first_file = max(bisect.bisect_right(span_starts, start) - 1, 0)
+        paths, covered = [], 0
+        for span_start, span_end, path in spans[first_file:]:
+            if span_start >= end:
+                break
+            if span_end > start:
+                paths.append(path)
+                covered += min(span_end, end) - max(span_start, start)
+        covering.append(";".join(paths) if covered >= STRETCH else "")
+    return covering
+
+
+def assign_classes(gaps: pd.DataFrame, durations: dict, per_class: int, seed: int) -> pd.DataFrame:
+    """Return per_class gaps for each class, the longest glitches first, each gap used once."""
+    rng = np.random.default_rng(seed)
+    lengths = (gaps["gap_end"] - gaps["gap_start"]).to_numpy()
+    free = np.ones(len(gaps), dtype=bool)
+    chosen = []
+    for name in sorted(durations, key=durations.get, reverse=True):
+        fits = np.flatnonzero(free & (lengths >= durations[name] + 2 * MARGIN))
+        if len(fits) < per_class:
+            raise ValueError(f"{name}: {len(fits)} free gaps fit its {durations[name]} s glitch, {per_class} needed")
+        picked = rng.choice(fits, size=per_class, replace=False)
+        free[picked] = False
+        chosen.append(gaps.iloc[picked].assign(cls=name))
+        print(f"{name:20s} {durations[name]:5.1f} s: {len(fits)} gaps fit, {per_class} taken")
+    return pd.concat(chosen).sort_values("centre").reset_index(drop=True)
+
+
+def split_chunks(chosen: pd.DataFrame, chunks: int) -> list:
+    """Split the gaps (in time order) into chunks whose stretches do not overlap: each gap goes to the next chunk,
+    in turn, whose last stretch ends before it starts."""
+    members = [[] for _ in range(chunks)]
+    last_end = [-np.inf] * chunks
+    for row, start in enumerate(chosen["start"]):
+        for offset in range(chunks):
+            chunk = (row + offset) % chunks
+            if last_end[chunk] <= start:
+                members[chunk].append(row)
+                last_end[chunk] = start + STRETCH
+                break
+        else:
+            raise ValueError(f"gap at {start}: its stretch overlaps a stretch in every chunk")
+    return [chosen.iloc[rows] for rows in members]
+
+
+def main() -> None:
+    """Choose the gaps and write one list per chunk."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("tables", nargs="+", help="dq_data's pre_clean_segments_<run>_L1_v3.csv tables")
+    parser.add_argument("--config", required=True, help="the population (its classes and their durations)")
+    parser.add_argument("--per-class", type=int, default=1000)
+    parser.add_argument("--chunks", type=int, default=20)
+    parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    args = parser.parse_args()
+
+    classes = yaml.safe_load(Path(args.config).read_text())
+    durations = {name: float(c["duration"]) for name, c in classes["classes"].items()}
+    gaps = clean_gaps(args.tables)
+    gaps["frames"] = frame_files(gaps)
+    on_disk = gaps[gaps["frames"] != ""].reset_index(drop=True)
+    print(f"{len(gaps)} clean gaps, {len(on_disk)} with their {STRETCH} s stretch in {FRAMETYPE} frames")
+    chosen = assign_classes(on_disk, durations, args.per_class, args.seed)
+
+    out = args.out_dir / "gaps"
+    out.mkdir(parents=True, exist_ok=True)
+    columns = ["cls", "gap_start", "gap_end", "centre", "start", "frames"]
+    for chunk, rows in enumerate(split_chunks(chosen, args.chunks)):
+        rows[columns].to_csv(out / f"gaps_chunk_{chunk}.csv", index=False)
+        print(f"chunk {chunk}: {len(rows)} glitches")
+
+
+if __name__ == "__main__":
+    main()

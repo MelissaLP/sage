@@ -870,7 +870,7 @@ $\hat\rho = T$. ScatteredLightT3's tail of neighbours' triggers runs above 2.1 (
 - Because the noise is the same as in run 2, this tests the correction, not its uncertainty: the real test is
   Section 9.2.
 
-### 9.2 In real noise (planned)
+### 9.2 In real noise (code ready, not yet run)
 
 Runs 1 and 2 use Gaussian noise with a known spectrum, where Omicron's spectrum estimate is right on average. So $\bar k$
 there measures only the tiles. In real noise three more things enter: Omicron's spectrum estimate drifts from the
@@ -883,6 +883,20 @@ trigger within a few seconds), set $\rho$ with a local Welch PSD and also with T
 with time slides (the same matching with injection times shifted by about 8 s). About 300 per class for
 ScatteredLight and its arch classes, Blip and SineGaussian, after run 2. Expected (untested): $\bar k$ close to the
 Gaussian value for loud glitches, with more scatter and an upward bias below SNR 15.
+
+**How it runs (run 4).** Run 3 in real noise: the corrected population in target mode, 14 classes × 1000, so it
+compares glitch class by glitch class with run 3. `select_gaps.py` takes the clean gaps of gwpy-experiments' dq_data
+v3 (O3a and O3b L1, p > 0.05; a class's glitch must fit its gap with 0.5 s to spare, the longest classes served
+first) and splits them into 20 chunks. Each glitch goes at the centre of its gap, in 124 s of real
+`L1:GDS-CALIB_STRAIN` (`L1_HOFT_C00`) centred on it, one Omicron chunk; its SNR is set against the median Welch ASD
+(4 s, 50 %) of those 124 s (`make_injections.py --gaps`). A clean gap has no production trigger, so chance matches
+are measured directly: Omicron on the original strain at the same times (`omicron_production_c00.ini`,
+`run_omicron.py --cache --segments`), the control that `match_triggers.py --control` reads. The DAG
+(`launch_real.sh`, `real.sub`, `real_node.sh`) runs on the IGWN pool at CIT, everything by file transfer: per chunk
+FRAMES (SAGE's image), then OMICRON (`igwn-py311-20261013`, the newest igwn environment with pyomicron) and SGNAX
+(sgnax's image), then one MATCH. Frames in `/scratch`, results in `~/GANs/omicron_calibration/<run>`. A limitation by
+construction: clean gaps are quieter than average, so this tests the spectrum estimate in real noise, not confusion
+with an overlapping real glitch.
 
 ## 10. Limitations
 

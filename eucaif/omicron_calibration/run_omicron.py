@@ -13,6 +13,7 @@ import argparse
 import subprocess
 from pathlib import Path
 
+import numpy as np
 from omicron.data import write_cache
 from omicron.parameters import OmicronParameters
 
@@ -54,26 +55,37 @@ def write_parameters(ini: Path, section: str, cache: Path, out_dir: Path, path: 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("frames", type=Path, help="folder of .gwf frames")
+    parser.add_argument("frames", type=Path, nargs="?", help="folder of .gwf frames (each frame one segment)")
+    parser.add_argument("--cache", type=Path,
+                        help="instead of frames: frame paths, one per line (control.lcf, make_injections.py --gaps)")
+    parser.add_argument("--segments", type=Path, help="... and the segments to analyse in it (segments.txt)")
     parser.add_argument("--ini", type=Path, required=True)
     parser.add_argument("--section", default="GW")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    frames = sorted(path.resolve() for path in args.frames.glob("*.gwf"))
-    if not frames:
-        raise FileNotFoundError(f"no frames in {args.frames}")
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
-    cache = out_dir / "frames.lcf"
-    write_cache([str(frame) for frame in frames], cache)
+    if args.cache:
+        # the control of the real-noise calibration: the original frames at the injected frames' times
+        # control.lcf lists the frame paths; Omicron gets them in pyomicron's own cache format, as the frames below
+        paths = [line.strip() for line in args.cache.read_text().splitlines() if line.strip()]
+        cache = out_dir / "frames.lcf"
+        write_cache(paths, cache)
+        segments = [(int(start), int(end)) for start, end in np.loadtxt(args.segments, ndmin=2)]
+    else:
+        frames = sorted(path.resolve() for path in args.frames.glob("*.gwf"))
+        if not frames:
+            raise FileNotFoundError(f"no frames in {args.frames}")
+        cache = out_dir / "frames.lcf"
+        write_cache([str(frame) for frame in frames], cache)
+        segments = [frame_segment(frame) for frame in frames]
     parameter_file = out_dir / "parameters.txt"
     parameters = write_parameters(args.ini, args.section, cache, out_dir, parameter_file)
 
     # make_injections.py leaves a gap between frames, so each frame is a data segment of its own, as in
     # omicron-process, which then splits it into jobs of at most MAX_CHUNKS_PER_JOB chunks
-    for frame in frames:
-        start, end = frame_segment(frame)
+    for start, end in segments:
         for piece in parameters.distribute_segment(start, end, nperjob=MAX_CHUNKS_PER_JOB):
             command = ["omicron", str(piece[0]), str(piece[1]), str(parameter_file), "strict"]
             print(" ".join(command), flush=True)
