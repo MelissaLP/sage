@@ -22,7 +22,7 @@ a detector), each into its own folder <calibration>/<name>/<run>_<ifo>, which la
     python eucaif/omicron_calibration/select_gaps.py \\
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_H1_v3.csv \\
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_H1_v3.csv \\
-        --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 20 \\
+        --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 120 \\
         --run O3 --ifo H1 --out-dir /scratch/melissa.lopez/calibration/run4_real/O3_H1
 
 For O4: the O4a and O4b tables (dq_data has no O4c; V1 has no O4a), --run O4.
