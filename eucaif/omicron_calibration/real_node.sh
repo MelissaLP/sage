@@ -63,11 +63,18 @@ sgnax() {
 match() {
     local chunks=$1 config=$2
     activate_igwn
-    # every chunk's injections in one table (the header once)
-    head -n 1 injections_0.csv > injections.csv
-    for ((i = 0; i < chunks; i++)); do
-        tail -n +2 "injections_${i}.csv" >> injections.csv
-    done
+    # every chunk's injections in one table, joined by column name: each chunk lists only its classes' parameters,
+    # in the order they first appear, so the files' columns differ and cannot be stacked line by line
+    python - "$chunks" << 'END'
+import sys
+
+import pandas as pd
+
+tables = []
+for chunk in range(int(sys.argv[1])):
+    tables.append(pd.read_csv(f"injections_{chunk}.csv"))
+pd.concat(tables, ignore_index=True).sort_values("gps").to_csv("injections.csv", index=False)
+END
     python pack_triggers.py "omicron_triggers_*.h5" --out omicron_triggers.h5
     python pack_triggers.py "omicron_control_*.h5" --out omicron_control.h5
     python pack_triggers.py "sgnax_*/*.h5" --out sgnax_triggers.h5

@@ -33,6 +33,9 @@ log            = $(logs)/real.log
 request_cpus   = 1
 request_memory = $(memory)
 request_disk   = $(disk)
+# a held job (e.g. an output it could not send back) is removed, so DAGMan counts a failure and retries the node;
+# held, it would wait for ever and the DAG with it
+periodic_remove = (JobStatus == 5)
 
 accounting_group      = ligo.dev.o4.detchar.transient.omicron
 accounting_group_user = melissa.lopez

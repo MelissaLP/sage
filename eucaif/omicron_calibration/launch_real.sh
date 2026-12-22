@@ -85,7 +85,7 @@ EOF
 
     cat >> "$DAG" << EOF
 JOB MATCH_$set $HERE/real.sub
-VARS MATCH_$set stage="match" args="$chunks $CONFIG_NAME" dir="$RESULTS/$set" logs="$RUN/logs" memory="8GB" disk="4GB"
+VARS MATCH_$set stage="match" args="$chunks $CONFIG_NAME" dir="$RESULTS/$set" logs="$RUN/logs" memory="8GB" disk="10GB"
 VARS MATCH_$set inputs="$match_inputs"
 VARS MATCH_$set outputs="injections.csv, omicron_triggers.h5, omicron_control.h5, sgnax_triggers.h5, results_omicron, results_sgnax"
 RETRY MATCH_$set 1
