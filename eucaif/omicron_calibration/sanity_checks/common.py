@@ -1,0 +1,32 @@
+"""Paths and helpers shared by the run-4 sanity checks (run on ldas-osg, in the igwn environment)."""
+
+import sys
+from pathlib import Path
+
+import yaml
+
+RUN = Path("/scratch/melissa.lopez/calibration/run4_real")  # launch_real.sh's chunks and frames
+DQ_WORK = Path("/scratch/melissa.lopez/dq_work")  # get_dq_segments.py's science segments
+PRELIM = Path.home() / "GANs/omicron_calibration/run4_real_prelim"  # prelim_match.py's results
+CALIBRATION = Path(__file__).resolve().parent.parent
+CONFIG = CALIBRATION / "sage_v2_calibration_corrected.yaml"
+STRETCH = 124  # s, as select_gaps.py and make_injections.py
+MIN_WINDOW = 0.1  # s, match_triggers.py's default --min-window
+
+# match_triggers.py sits one folder up: import its trigger reading and matching instead of copying them
+sys.path.insert(0, str(CALIBRATION))
+
+
+def class_durations() -> dict:
+    """Return each class's duration in seconds from the calibration config."""
+    classes = yaml.safe_load(CONFIG.read_text())["classes"]
+    durations = {}
+    for name, settings in classes.items():
+        durations[name] = settings["duration"]
+    return durations
+
+
+def segment_files(set_name: str) -> list:
+    """Return the science-segment files of a set <run>_<ifo>: O3a and O3b, or O4a and O4b."""
+    run, ifo = set_name.split("_")
+    return sorted(str(path) for path in DQ_WORK.glob(f"{run}?_{ifo}/dq_segments_*.csv"))

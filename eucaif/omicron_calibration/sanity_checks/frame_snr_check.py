@@ -11,7 +11,7 @@ rho / optimal_snr is about 1.
 
 Run on ldas-osg in the igwn environment, from any folder (it writes frame_snr_check.csv there):
 
-    python ~/sage/eucaif/omicron_calibration/frame_snr_check.py O3_H1 O3_V1 --chunks 0 1 2
+    python ~/sage/eucaif/omicron_calibration/sanity_checks/frame_snr_check.py O3_H1 O3_V1 --chunks 0 1 2
 """
 
 import argparse
