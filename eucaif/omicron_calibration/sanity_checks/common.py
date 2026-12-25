@@ -1,13 +1,16 @@
 """Paths and helpers shared by the run-4 sanity checks (run on ldas-osg, in the igwn environment)."""
 
+import os
 import sys
 from pathlib import Path
 
 import yaml
 
-RUN = Path("/scratch/melissa.lopez/calibration/run4_real")  # launch_real.sh's chunks and frames
+# the run to check: run5_real unless CALIBRATION_RUN names another (e.g. CALIBRATION_RUN=run4_real python ...)
+RUN_NAME = os.environ.get("CALIBRATION_RUN", "run5_real")
+RUN = Path("/scratch/melissa.lopez/calibration") / RUN_NAME  # launch_real.sh's chunks and frames
 DQ_WORK = Path("/scratch/melissa.lopez/dq_work")  # get_dq_segments.py's science segments
-PRELIM = Path.home() / "GANs/omicron_calibration/run4_real_prelim"  # prelim_match.py's results
+PRELIM = Path.home() / "GANs/omicron_calibration" / f"{RUN_NAME}_prelim"  # prelim_match.py's results
 CALIBRATION = Path(__file__).resolve().parent.parent
 CONFIG = CALIBRATION / "sage_v2_calibration_corrected.yaml"
 STRETCH = 124  # s, as select_gaps.py and make_injections.py

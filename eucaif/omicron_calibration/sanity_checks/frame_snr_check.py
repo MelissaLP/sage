@@ -22,9 +22,8 @@ import numpy as np
 import pandas as pd
 from gwpy.timeseries import TimeSeries
 
-from common import PRELIM
+from common import PRELIM, RUN
 
-RUN = Path("/scratch/melissa.lopez/calibration/run4_real")
 STRETCH = 124  # s, as make_injections.py
 F_LOW = 10.0  # Hz, a choice: the lowest frequency Omicron searches (omicron_production.ini)
 CLASSES = ["Ringdown", "Blip", "KoiFish", "SineGaussian"]
