@@ -898,8 +898,8 @@ FRAMES (SAGE's image), then OMICRON (`igwn-py311-20261013`, the newest igwn envi
 construction: clean gaps are quieter than average, so this tests the spectrum estimate in real noise, not confusion
 with an overlapping real glitch.
 The same runs on O4 and on H1 and V1: `select_gaps.py --run O3|O4 --ifo H1|L1|V1` prepares one set per run and
-detector, each on v3's strain (H1 and L1: `GDS-CALIB_STRAIN` from C00 in O3, `GDS-CALIB_STRAIN_CLEAN` from `_AR` or
-C00 in O4; V1: `Hrec_hoft_16384Hz` from `V1Online`, float32 converted to float64; no V1 in O4a), and
+detector, each on v3's strain (H1 and L1: `GDS-CALIB_STRAIN` from C00 in O3, `GDS-CALIB_STRAIN_CLEAN_AR` from `_AR`
+only in O4; V1: `Hrec_hoft_16384Hz` from `V1Online`, float32 converted to float64; no V1 in O4a), and
 `launch_real.sh` puts every set into one flat DAG, one MATCH per set. Every detector gets the same Omicron settings
 (`omicron_production.ini`, with the set's channels: `launch_real.sh` writes `omicron_injected.ini` and
 `omicron_control.ini`), so between sets only the background noise changes: a choice, rather than Virgo's own

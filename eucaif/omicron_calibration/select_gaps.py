@@ -12,7 +12,8 @@ omicron_production.ini), so Omicron estimates the spectrum from as much real dat
   random (seeded).
 - Each stretch must lie in frames on disk, of one frame type; the frames are found with one datafind query per frame
   type, on the submit host. The strain is v3's (dq_data), on the production triggers' channel (SOURCES): H1 and L1
-  in O3 the online GDS-CALIB_STRAIN (<ifo>_HOFT_C00), in O4 GDS-CALIB_STRAIN_CLEAN (<ifo>_HOFT_C00_AR, else C00); V1
+  in O3 the online GDS-CALIB_STRAIN (<ifo>_HOFT_C00), in O4 GDS-CALIB_STRAIN_CLEAN_AR (<ifo>_HOFT_C00_AR only: the _AR
+  frames add _AR to every channel name, and one frame type keeps one channel per set for the control's Omicron); V1
   Hrec_hoft_16384Hz (V1Online, else HoftOnline), float32 on disk, which make_injections.py converts to float64.
 - Within a chunk no two stretches overlap (Omicron analyses a chunk's frames together); across chunks they may.
 
@@ -49,9 +50,9 @@ MARGIN = 0.5  # s kept free between the glitch's ends and the gap's ends
 # v3's strain per (detector, run), as dq_data's clean_data_utils: the channel and its frame types, preferred first
 SOURCES = {
     ("H1", "O3"): ("H1:GDS-CALIB_STRAIN", ["H1_HOFT_C00"]),
-    ("H1", "O4"): ("H1:GDS-CALIB_STRAIN_CLEAN", ["H1_HOFT_C00_AR", "H1_HOFT_C00"]),
+    ("H1", "O4"): ("H1:GDS-CALIB_STRAIN_CLEAN_AR", ["H1_HOFT_C00_AR"]),
     ("L1", "O3"): ("L1:GDS-CALIB_STRAIN", ["L1_HOFT_C00"]),
-    ("L1", "O4"): ("L1:GDS-CALIB_STRAIN_CLEAN", ["L1_HOFT_C00_AR", "L1_HOFT_C00"]),
+    ("L1", "O4"): ("L1:GDS-CALIB_STRAIN_CLEAN_AR", ["L1_HOFT_C00_AR"]),
     ("V1", "O3"): ("V1:Hrec_hoft_16384Hz", ["V1Online", "HoftOnline"]),
     ("V1", "O4"): ("V1:Hrec_hoft_16384Hz", ["V1Online", "HoftOnline"]),
 }
