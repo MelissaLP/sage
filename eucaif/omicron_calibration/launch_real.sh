@@ -63,17 +63,17 @@ for source in "$RUN"/*/gaps/source.txt; do
         cat >> "$DAG" << EOF
 JOB FRAMES_$node $HERE/real_image.sub
 VARS FRAMES_$node stage="frames" args="$i $seed $CONFIG_NAME $ifo" container="sage_cpu_v2.sif"
-VARS FRAMES_$node dir="$set_dir" logs="$RUN/logs" memory="4GB" disk="4GB" outputs="chunk_$i"
+VARS FRAMES_$node dir="$set_dir" logs="$RUN/logs" memory="4096" disk="4GB" outputs="chunk_$i"
 VARS FRAMES_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, gaps/gaps_chunk_$i.csv"
 CATEGORY FRAMES_$node frames
 RETRY FRAMES_$node 2
 JOB OMICRON_$node $HERE/real.sub
-VARS OMICRON_$node stage="omicron" args="$i" dir="$chunk" logs="$RUN/logs" memory="4GB" disk="4GB"
+VARS OMICRON_$node stage="omicron" args="$i" dir="$chunk" logs="$RUN/logs" memory="4096" disk="4GB"
 VARS OMICRON_$node inputs="frames, segments.txt, control.lcf, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py"
 VARS OMICRON_$node outputs="omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt"
 RETRY OMICRON_$node 2
 JOB SGNAX_$node $HERE/real_image.sub
-VARS SGNAX_$node stage="sgnax" args="$i" container="sgnax.sif" dir="$chunk" logs="$RUN/logs" memory="4GB" disk="4GB"
+VARS SGNAX_$node stage="sgnax" args="$i" container="sgnax.sif" dir="$chunk" logs="$RUN/logs" memory="4096" disk="4GB"
 VARS SGNAX_$node inputs="frames, $HERE/run_sgnax.sh" outputs="sgnax_$i"
 RETRY SGNAX_$node 2
 PARENT FRAMES_$node CHILD OMICRON_$node SGNAX_$node
@@ -85,7 +85,7 @@ EOF
 
     cat >> "$DAG" << EOF
 JOB MATCH_$set $HERE/real.sub
-VARS MATCH_$set stage="match" args="$chunks $CONFIG_NAME" dir="$RESULTS/$set" logs="$RUN/logs" memory="8GB" disk="10GB"
+VARS MATCH_$set stage="match" args="$chunks $CONFIG_NAME" dir="$RESULTS/$set" logs="$RUN/logs" memory="8192" disk="10GB"
 VARS MATCH_$set inputs="$match_inputs"
 VARS MATCH_$set outputs="injections.csv, omicron_triggers.h5, omicron_control.h5, sgnax_triggers.h5, results_omicron, results_sgnax"
 RETRY MATCH_$set 1
