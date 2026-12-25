@@ -31,7 +31,7 @@ frames() {
     # the sage package came with the job; the image's python is on PATH
     export PYTHONPATH=$PWD OMP_NUM_THREADS=1
     python make_injections.py --config "$config" --gaps "gaps_chunk_${chunk}.csv" --ifo "$ifo" --omicron-target \
-        --f-low 10 --seed "$seed" --out-dir "chunk_${chunk}"
+        --f-low 10 --f-high 2048 --seed "$seed" --out-dir "chunk_${chunk}"
     cp "chunk_${chunk}/injections.csv" "chunk_${chunk}/injections_${chunk}.csv"
     echo "frames: $(du -sh "chunk_${chunk}/frames" | cut -f1)"
 }

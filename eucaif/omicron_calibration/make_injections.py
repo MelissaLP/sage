@@ -20,7 +20,11 @@ Data
   ``--snr-range`` (not the config's distribution: the calibration needs every SNR equally covered). Each is
   added exactly as ``GlitchPopulation.inject`` adds glitches (``apply``: SNR against the frame's ASD).
   ``--f-low``: the glitch is band-limited above it before its SNR is set, as the training datasets do
-  (``glitch_f_low``); without it the SNR also counts what lies below Omicron's 10 Hz.
+  (``glitch_f_low``); without it the SNR also counts what lies below Omicron's 10 Hz. ``--f-high``: low-passed
+  below it the same way (gengli's 3rd-order Butterworth): in real LIGO C00 strain the PSD nearly vanishes just below
+  8192 Hz, so without it a glitch's content there can carry most of its SNR (run 4's H1 Ringdowns, 25 Dec 2026).
+  Note: gengli works at 4096 Hz with lalsuite's white-noise SNR (band to 2048 Hz, ``fhigh`` low-pass optional);
+  Antiglitch at 8192 Hz with a smoothed (Hann-windowed) inverse ASD and a flat-PSD matched filter above 15 Hz.
 - ``--omicron-target`` (the check of a correction): the log-uniform SNRs are the Omicron SNRs the glitches should
   have, and each is injected at the optimal SNR target / r, with r from its class's ``omicron_ratio`` in the
   config (1 without it). injections.csv then also has ``omicron_snr_target``.
@@ -125,6 +129,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--per-class", type=int, default=300)
     parser.add_argument("--snr-range", type=float, nargs=2, default=(5.0, 200.0))
     parser.add_argument("--f-low", type=float, help="Hz: band-limit the glitches above it before setting their SNR")
+    parser.add_argument("--f-high", type=float, help="Hz: low-pass the glitches below it before setting their SNR")
     parser.add_argument("--omicron-target", action="store_true",
                         help="the SNRs are Omicron's targets; inject target / omicron_ratio (the config's)")
     parser.add_argument("--frame-duration", type=float, default=1024.0)
@@ -169,7 +174,7 @@ def write_real_frames(args: argparse.Namespace, population: GlitchPopulation) ->
         noise, asd = read_stretch(paths, int(gap.start), channel)
         events = frame_events(population, [(gap.centre - gap.start, gap.cls)], args.ifo, generator,
                               tuple(args.snr_range), args.omicron_target)
-        strain = population.apply(noise, asd, [events], f_low=args.f_low).reshape(-1).numpy()
+        strain = population.apply(noise, asd, [events], f_low=args.f_low, f_high=args.f_high).reshape(-1).numpy()
         name = f"{args.ifo[0]}-{args.ifo}_SAGE-{int(gap.start)}-{STRETCH}.{args.format}"
         write_frame(out / "frames" / name, strain, gap.start, args.ifo)
         cache.append(f"file:{(out / 'frames' / name).resolve()}")
