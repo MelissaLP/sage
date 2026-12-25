@@ -16,7 +16,6 @@ Run on ldas-osg in the igwn environment, from any folder (it writes frame_snr_ch
 """
 
 import argparse
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
