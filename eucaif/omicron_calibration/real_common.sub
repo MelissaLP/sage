@@ -35,9 +35,13 @@ request_disk   = $(disk)
 # memory follows the job's own peak: a job held for going over its request (HoldReasonCode 34; run 4 lost ~180 OMICRON
 # nodes to 4 GB, 23 Dec 2026) is released, up to 3 times, asking for 1.5 times the peak HTCondor measured
 # (MemoryUsage, MB). The peak of a held job is only a lower bound (it was stopped at the limit), so the request grows
-# in steps: 4096, ~6100, ~9200, ~13800 MB. The usual OSG idiom (HTCondor manual, request_memory)
-request_memory   = ifThenElse(isUndefined(MemoryUsage), $(memory), max({$(memory), 3 * MemoryUsage / 2}))
-memory_held      = (JobStatus == 5) && (HoldReasonCode == 34) && (NumJobStarts < 4)
+# in steps: 4096, ~6100, ~9200, then the cap. The usual OSG idiom (HTCondor manual, request_memory).
+# MAX_MEMORY (MB) caps it, a choice: few CIT slots offer more, and a job still over 12 GB points to a bug, not a need
+MAX_MEMORY       = 12288
+GROWN_MEMORY     = min({$(MAX_MEMORY), max({$(memory), 3 * MemoryUsage / 2})})
+request_memory   = ifThenElse(isUndefined(MemoryUsage), $(memory), $(GROWN_MEMORY))
+# a job held at the cap is removed (DAGMan retries it), not released to fail again at the same request
+memory_held      = (JobStatus == 5) && (HoldReasonCode == 34) && (NumJobStarts < 4) && (RequestMemory < $(MAX_MEMORY))
 periodic_release = $(memory_held)
 # any other hold (e.g. an output it could not send back) is removed, so DAGMan counts a failure and retries the node;
 # held, it would wait for ever and the DAG with it
