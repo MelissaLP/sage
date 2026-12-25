@@ -52,7 +52,9 @@ def check_chunk(set_name: str, chunk: int) -> list:
         sage_path = set_dir / f"chunk_{chunk}" / "frames" / f"{ifo[0]}-{ifo}_SAGE-{start}-{STRETCH}.gwf"
         injected = TimeSeries.read(str(sage_path), f"{ifo}:SAGE-INJ_STRAIN")
         original = TimeSeries.read(gap.frames.split(";"), gap.channel, start=start, end=start + STRETCH)
-        glitch = injected - original.astype(injected.dtype)
+        # plain arrays: LIGO frames carry the unit 'h' (astropy reads hours), SAGE's none, so gwpy won't subtract
+        difference = injected.value - original.value.astype(injected.dtype)
+        glitch = TimeSeries(difference, t0=injected.t0, sample_rate=injected.sample_rate)
         # where the difference is: it should be only around the glitch's time
         peak_time = float(glitch.times.value[np.argmax(np.abs(glitch.value))])
         rows.append(dict(set=set_name, chunk=chunk, cls=injection.cls, gps=injection.gps,
