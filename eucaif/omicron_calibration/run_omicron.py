@@ -18,6 +18,9 @@ from omicron.data import write_cache
 from omicron.parameters import OmicronParameters
 
 MAX_CHUNKS_PER_JOB = 4  # omicron-process's default --max-chunks-per-job, which launch_omicron.sh kept
+# a choice: run 4 found at most ~2 % of stretches leaving science mode (25 Dec 2026), so over 10 % of pieces
+# failing is no longer bad data but a broken machine or setup
+MAX_FAILED_FRACTION = 0.1
 
 
 def frame_segment(frame: Path) -> tuple:
@@ -85,11 +88,22 @@ def main() -> None:
 
     # make_injections.py leaves a gap between frames, so each frame is a data segment of its own, as in
     # omicron-process, which then splits it into jobs of at most MAX_CHUNKS_PER_JOB chunks
+    pieces = []
     for start, end in segments:
-        for piece in parameters.distribute_segment(start, end, nperjob=MAX_CHUNKS_PER_JOB):
-            command = ["omicron", str(piece[0]), str(piece[1]), str(parameter_file), "strict"]
-            print(" ".join(command), flush=True)
-            subprocess.run(command, check=True)
+        pieces += parameters.distribute_segment(start, end, nperjob=MAX_CHUNKS_PER_JOB)
+    failed = []
+    for piece in pieces:
+        command = ["omicron", str(piece[0]), str(piece[1]), str(parameter_file), "strict"]
+        print(" ".join(command), flush=True)
+        if subprocess.run(command, check=False).returncode != 0:
+            failed.append(piece)
+            print(f"omicron failed on {piece[0]}-{piece[1]}: skipped", flush=True)
+    # a piece that breaks Omicron (a lock loss in real strain: over 100 kHz of triggers) costs one glitch, not the
+    # chunk; match_triggers.py --segments drops those stretches. Many failures mean a broken machine or setup instead
+    # (e.g. ROOT's bus error at start-up): then fail, so DAGMan runs the node again elsewhere
+    (out_dir / "failed_segments.txt").write_text("".join(f"{start} {end}\n" for start, end in failed))
+    if len(failed) > MAX_FAILED_FRACTION * len(pieces):
+        raise RuntimeError(f"omicron failed on {len(failed)} of {len(pieces)} pieces")
 
 
 if __name__ == "__main__":

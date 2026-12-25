@@ -80,10 +80,11 @@ END
     python pack_triggers.py "sgnax_*/*.h5" --out sgnax_triggers.h5
     # the check of the correction: compared with the Omicron SNR each glitch should have (as run 3)
     python match_triggers.py injections.csv omicron_triggers.h5 --config "$config" \
-        --reference omicron_snr_target --control omicron_control.h5 --out-dir results_omicron
+        --reference omicron_snr_target --control omicron_control.h5 --segments dq_segments_*.csv \
+        --out-dir results_omicron
     # sgnax has no control run: its contamination is not measured
     python match_triggers.py injections.csv sgnax_triggers.h5 --config "$config" \
-        --reference omicron_snr_target --control --out-dir results_sgnax
+        --reference omicron_snr_target --control --segments dq_segments_*.csv --out-dir results_sgnax
 }
 
 stage=$1

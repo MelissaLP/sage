@@ -24,7 +24,8 @@ a detector), each into its own folder <calibration>/<name>/<run>_<ifo>, which la
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3a_H1_v3.csv \\
         ~/GANs/gwpy-experiments/dq_data/pre_clean_segments_O3b_H1_v3.csv \\
         --config eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml --per-class 1000 --chunks 120 \\
-        --run O3 --ifo H1 --out-dir /scratch/melissa.lopez/calibration/run4_real/O3_H1
+        --run O3 --ifo H1 --segments /scratch/melissa.lopez/dq_work/O3?_H1/dq_segments_*.csv \\
+        --out-dir /scratch/melissa.lopez/calibration/run4_real/O3_H1
 
 For O4: the O4a and O4b tables (dq_data has no O4c; V1 has no O4a), --run O4.
 
@@ -70,6 +71,20 @@ def clean_gaps(tables: list) -> pd.DataFrame:
     # an integer start keeps the frame names whole seconds (make_injections.py names frames by GPS second)
     gaps["start"] = np.floor(gaps["centre"]).astype(int) - STRETCH // 2
     return gaps.sort_values("centre").reset_index(drop=True)
+
+
+def inside_segments(gaps: pd.DataFrame, segment_files: list) -> np.ndarray:
+    """Return, for each gap, whether its whole stretch lies inside one of dq_data's science segments.
+
+    The gap is inside one, but a stretch around a gap near a segment's edge can reach past it: C00 and V1 frames
+    exist out of observing too, and run 4 hit a lock loss there (25 Dec 2026).
+    """
+    segments = pd.concat([pd.read_csv(path) for path in segment_files]).sort_values("start_time").to_numpy()
+    starts = gaps["start"].to_numpy()
+    # the last segment starting at or before each stretch is the only one that can hold it
+    index = np.searchsorted(segments[:, 0], starts, side="right") - 1
+    candidate = segments[index.clip(0)]
+    return (index >= 0) & (starts >= candidate[:, 0]) & (starts + STRETCH <= candidate[:, 1])
 
 
 def frame_files(gaps: pd.DataFrame, observatory: str, frametypes: list) -> list:
@@ -157,12 +172,18 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--run", choices=["O3", "O4"], required=True, help="the observing run of the tables")
     parser.add_argument("--ifo", choices=["H1", "L1", "V1"], required=True, help="the detector of the tables")
+    parser.add_argument("--segments", nargs="+", required=True,
+                        help="dq_data's science segments of the tables' run parts (get_dq_segments.py: "
+                        "<work_dir>/<run>_<ifo>/dq_segments_<run>_<ifo>.csv): a stretch must lie inside one")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
     classes = yaml.safe_load(Path(args.config).read_text())
     durations = {name: float(c["duration"]) for name, c in classes["classes"].items()}
     gaps = clean_gaps(args.tables)
+    in_science = inside_segments(gaps, args.segments)
+    print(f"{len(gaps)} clean gaps, {in_science.sum()} with their {STRETCH} s stretch inside a science segment")
+    gaps = gaps[in_science].reset_index(drop=True)
     channel, frametypes = SOURCES[(args.ifo, args.run)]
     gaps["channel"] = channel
     gaps["frames"] = frame_files(gaps, args.ifo[0], frametypes)

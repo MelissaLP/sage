@@ -28,6 +28,9 @@ HERE=$SAGE/eucaif/omicron_calibration
 RUN=/scratch/melissa.lopez/calibration/$NAME
 RESULTS=$HOME/GANs/omicron_calibration/$NAME
 CONFIG_NAME=$(basename "$CONFIG")
+# dq_data's science segments (get_dq_segments.py), one file per run part and detector: MATCH drops the
+# injections whose stretch is not inside one (match_triggers.py --segments)
+DQ_WORK=/scratch/melissa.lopez/dq_work
 MAX_FRAMES=30  # FRAMES nodes at once over the whole DAG: each fetches SAGE's image and reads ~117 stretches from /ceph
 
 mkdir -p "$RUN/logs"
@@ -53,7 +56,10 @@ for source in "$RUN"/*/gaps/source.txt; do
     write_ini "$set_dir/omicron_control.ini" "$frametype" "$channel"
     mkdir -p "$RESULTS/$set"
 
-    match_inputs="$HERE/match_triggers.py, $HERE/pack_triggers.py, $SAGE/$CONFIG"
+    # O3 is O3a and O3b, O4 is O4a and O4b (V1: O4b only); the set's folder is <run>_<ifo>
+    segment_files=$(ls "$DQ_WORK"/"${set%_*}"?_"$ifo"/dq_segments_*.csv 2> /dev/null | paste -sd, - | sed "s/,/, /g")
+    [ -n "$segment_files" ] || { echo "$set: no science segments in $DQ_WORK (get_dq_segments.py)"; exit 1; }
+    match_inputs="$HERE/match_triggers.py, $HERE/pack_triggers.py, $SAGE/$CONFIG, $segment_files"
     chunk_nodes=""
     for ((i = 0; i < chunks; i++)); do
         chunk=$set_dir/chunk_$i
