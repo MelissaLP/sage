@@ -10,20 +10,29 @@ and [60, 124] s, and the glitch sits 62-63 s into its frame, in the overlap: the
 the chunks whose SGNAX output exists, sgnax's found fraction and median SNR ratio (to omicron_snr_target) are
 compared between the glitches of frames with a dropped chunk and the others.
 
-    python sgnax_drops.py
+Last, sgnax's trigger rate against the time since the frame's start, over all frames with SGNAX output. sgnax's
+whitener (sgn-ligo's Whiten, LAL's PSD regressor) starts each frame with no PSD and builds it from the 16 s blocks it
+has seen, one every 8 s: if the early, poorly estimated PSD whitens too loud, the rate is high for the first tens of
+seconds and flat afterwards. The glitch itself adds a peak near 62 s.
+
+    python sgnax_drops.py              # all three
+    python sgnax_drops.py --rate-only  # only the trigger rate
 """
 
-import re  # noqa: I001 (match_triggers after common: see below)
+import argparse  # noqa: I001 (match_triggers after common: see below)
+import re
 
 import numpy as np
 import pandas as pd
 
-from common import MIN_WINDOW, RUN, class_durations
+from common import MIN_WINDOW, RUN, STRETCH, class_durations
 # after common, which puts match_triggers.py's folder on sys.path
 from match_triggers import loudest_near, read_triggers
 
 DROP_PATTERN = re.compile(r"dropping chunk at GPS ([0-9.]+)")
 NEAR = 200  # s: an offset larger than this means the chunk is not near any frame start
+RATE_BIN = 4  # s: width of the time-since-frame-start bins of the trigger rate
+LOUD_SNR = 8  # a second rate column for triggers at or above this SNR, less dominated by threshold noise
 
 
 def frame_starts() -> list:
@@ -94,13 +103,68 @@ def compare_lost(dropped: pd.DataFrame) -> None:
         print(table.round(3).to_string())
 
 
+def offsets_in_set(set_dir) -> tuple:
+    """Return the set's sgnax triggers' time since their frame's start, their SNR and the number of frames.
+
+    Only chunks with SGNAX output count, so the number of frames is the denominator of the rate.
+    """
+    offsets = []
+    snrs = []
+    num_frames = 0
+    for chunk_dir in sorted(set_dir.glob("chunk_*")):
+        index = chunk_dir.name.split("_")[1]
+        trigger_files = sorted(str(path) for path in chunk_dir.glob(f"sgnax_{index}/*.h5"))
+        if not trigger_files:
+            continue
+        starts = np.sort(pd.read_csv(set_dir / "gaps" / f"gaps_chunk_{index}.csv")["start"].to_numpy())
+        triggers = read_triggers(trigger_files)
+        times = triggers["time"].to_numpy()
+        # each trigger belongs to the latest frame that starts before it
+        frame_index = np.searchsorted(starts, times, side="right") - 1
+        offset = times - starts[np.clip(frame_index, 0, None)]
+        inside = (frame_index >= 0) & (offset < STRETCH)
+        offsets.append(offset[inside])
+        snrs.append(triggers["snr"].to_numpy()[inside])
+        num_frames += len(starts)
+    if num_frames == 0:
+        return np.array([]), np.array([]), 0
+    return np.concatenate(offsets), np.concatenate(snrs), num_frames
+
+
+def print_trigger_rate() -> None:
+    """Print, per set, sgnax's trigger rate (per frame per second) in bins of time since the frame's start."""
+    edges = np.arange(0, STRETCH + RATE_BIN, RATE_BIN)
+    for set_dir in sorted(RUN.glob("O*_*")):
+        offsets, snrs, num_frames = offsets_in_set(set_dir)
+        if num_frames == 0:
+            print(f"{set_dir.name}: no chunk with SGNAX output")
+            continue
+        all_counts, _ = np.histogram(offsets, bins=edges)
+        loud_counts, _ = np.histogram(offsets[snrs >= LOUD_SNR], bins=edges)
+        exposure = num_frames * RATE_BIN
+        table = pd.DataFrame({
+            "from_s": edges[:-1],
+            "rate_all": all_counts / exposure,
+            f"rate_snr{LOUD_SNR}": loud_counts / exposure,
+        })
+        print(f"== {set_dir.name}: sgnax triggers per frame per second, {num_frames} frames")
+        print(table.round(4).to_string(index=False))
+
+
 def main() -> None:
-    """Print the counts and the offsets of the dropped chunks."""
+    """Print the counts and offsets of the dropped chunks, whether the glitch is lost, and the trigger rate."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--rate-only", action="store_true", help="print only the trigger rate against time")
+    args = parser.parse_args()
+    if args.rate_only:
+        print_trigger_rate()
+        return
     starts = pd.Series(frame_starts())
     dropped = dropped_chunks()
     logs = list(RUN.glob("logs/sgnax_SGNAX_*.err"))
     print(f"{RUN.name}: {dropped['log'].nunique()} of {len(logs)} SGNAX logs dropped chunks, {len(dropped)} in total")
     if dropped.empty:
+        print_trigger_rate()
         return
     dropped["offset"] = [offset_from_nearest(gps, starts) for gps in dropped["gps"]]
     at_start = (dropped["offset"] == 0).sum()
@@ -109,6 +173,7 @@ def main() -> None:
     print(dropped["offset"].value_counts(dropna=False).head(10).to_string())
     print("dropped chunks per log: " + dropped["log"].value_counts().describe()[["min", "50%", "max"]].to_string())
     compare_lost(dropped)
+    print_trigger_rate()
 
 
 if __name__ == "__main__":
