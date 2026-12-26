@@ -92,17 +92,21 @@ END
 
 # A chunk's three stages in one job, so it waits in the queue once (~37 min in run 5, against ~1 h of work per node):
 # the gaps in batches of BATCH, each made into frames (SAGE's image), searched by Omicron (and its control) and sgnax,
-# its triggers packed and its frames deleted, so the job holds one batch of frames (~30 x 29 MB) at a time.
+# its triggers packed and its frames deleted, so the job holds one batch of frames (~10 x 29 MB) at a time.
+# BATCH is a choice: 10 keeps the disk request small (CIT slots with much free disk are few, 26 Dec 2026), and each
+# batch only adds a few seconds of start-up, against ~15 min of work.
 # CIT's job sandbox has no /dev/fuse, so the images, transferred as files, cannot be mounted: each is unpacked once
 # into a folder (apptainer build --sandbox), which every call then runs.
-BATCH=30
+BATCH=10
 
 unpack_images() {
     export APPTAINER_TMPDIR=$PWD/apptainer_tmp
     mkdir -p "$APPTAINER_TMPDIR"
+    # each image is deleted as soon as it is unpacked, so the job never holds both images and both folders at once
     apptainer build --sandbox sage_box sage_cpu_v2.sif
+    rm -f sage_cpu_v2.sif
     apptainer build --sandbox sgnax_box sgnax.sif
-    rm -f sage_cpu_v2.sif sgnax.sif
+    rm -f sgnax.sif
     echo "images unpacked: ${SECONDS} s"
 }
 
