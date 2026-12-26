@@ -39,7 +39,8 @@ frames() {
 omicron() {
     local chunk=$1
     activate_igwn
-    python run_omicron.py frames --ini omicron_injected.ini --out-dir omicron_out
+    # only each frame's first 184 s (segments.txt), one Omicron chunk: make_injections.py and select_gaps.py
+    python run_omicron.py frames --segments segments.txt --ini omicron_injected.ini --out-dir omicron_out
     # the control: the original strain at the same times (from /ceph), where a trigger at an injection's time is noise
     python run_omicron.py --cache control.lcf --segments segments.txt --ini omicron_control.ini \
         --out-dir control_out

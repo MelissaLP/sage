@@ -21,9 +21,8 @@ import numpy as np
 import pandas as pd
 from gwpy.timeseries import TimeSeries
 
-from common import PRELIM, RUN
+from common import PRELIM, RUN, STRETCH
 
-STRETCH = 124  # s, as make_injections.py
 F_LOW = 10.0  # Hz, a choice: the lowest frequency Omicron searches (omicron_production.ini)
 CLASSES = ["Ringdown", "Blip", "KoiFish", "SineGaussian"]
 HIGH_FREQUENCY = 1000.0  # Hz, a choice: well above every class's f0 (at most 260 Hz), so what is above is not the f0 tile

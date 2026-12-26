@@ -40,8 +40,9 @@ import yaml
 
 SNR_EDGES = (5.0, 8.0, 12.0, 20.0, 40.0, 80.0, 200.0)
 DEFAULT_CONFIG = "eucaif/v2/sage_analytic_glitches.yaml"
-# the real-noise stretch, in seconds (select_gaps.py, make_injections.py)
-STRETCH = 124
+# the real-noise stretch and the glitch's place in it, in seconds (select_gaps.py, make_injections.py)
+STRETCH = 224
+GLITCH_OFFSET = 152
 
 
 def read_file(path: str) -> list:
@@ -143,7 +144,7 @@ def parse_args() -> argparse.Namespace:
                         help="injections.csv column to compare Omicron's SNR with (omicron_snr_target: the check)")
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--segments", nargs="+", help="real noise: dq_data's science segments (dq_segments_*.csv); an "
-                        "injection whose 124 s stretch is not inside one of them is dropped (it may hold a lock loss)")
+                        "injection whose stretch is not inside one of them is dropped (it may hold a lock loss)")
     parser.add_argument("--control", nargs="*", help="real noise: the control's trigger files (Omicron on the original "
                         "strain); a match there at an injection's time is noise. Given without files: not measured")
     return parser.parse_args()
@@ -152,13 +153,13 @@ def parse_args() -> argparse.Namespace:
 def stretch_inside_segments(injections: pd.DataFrame, segment_files: list) -> np.ndarray:
     """Return, for each injection, whether its stretch lies inside one science segment.
 
-    The stretch is the one select_gaps.py chose: STRETCH seconds starting at floor(gap centre) - STRETCH // 2. The
+    The stretch is the one select_gaps.py chose: STRETCH seconds starting at floor(gap centre) - GLITCH_OFFSET. The
     gaps are inside dq_data's segments, but a stretch around a gap near a segment's edge can reach past it (run 4's
     O3 C00 and V1 frames exist out of observing too: a lock loss broke Omicron there, 25 Dec 2026).
     """
     segments = pd.concat([pd.read_csv(path) for path in segment_files]).sort_values("start_time").to_numpy()
     centres = (injections["gap_start"].to_numpy() + injections["gap_end"].to_numpy()) / 2
-    starts = np.floor(centres) - STRETCH // 2
+    starts = np.floor(centres) - GLITCH_OFFSET
     # the last segment starting at or before each stretch is the only one that can hold it
     index = np.searchsorted(segments[:, 0], starts, side="right") - 1
     candidate = segments[index.clip(0)]

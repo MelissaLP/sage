@@ -61,7 +61,8 @@ def main() -> None:
     parser.add_argument("frames", type=Path, nargs="?", help="folder of .gwf frames (each frame one segment)")
     parser.add_argument("--cache", type=Path,
                         help="instead of frames: frame paths, one per line (control.lcf, make_injections.py --gaps)")
-    parser.add_argument("--segments", type=Path, help="... and the segments to analyse in it (segments.txt)")
+    parser.add_argument("--segments", type=Path, help="the segments to analyse (segments.txt): needed with --cache; "
+                        "with frames, instead of each whole frame")
     parser.add_argument("--ini", type=Path, required=True)
     parser.add_argument("--section", default="GW")
     parser.add_argument("--out-dir", type=Path, required=True)
@@ -83,6 +84,8 @@ def main() -> None:
         cache = out_dir / "frames.lcf"
         write_cache([str(frame) for frame in frames], cache)
         segments = [frame_segment(frame) for frame in frames]
+        if args.segments:
+            segments = [(int(start), int(end)) for start, end in np.loadtxt(args.segments, ndmin=2)]
     parameter_file = out_dir / "parameters.txt"
     parameters = write_parameters(args.ini, args.section, cache, out_dir, parameter_file)
 

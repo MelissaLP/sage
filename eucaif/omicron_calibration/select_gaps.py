@@ -4,8 +4,11 @@ its glitches (README.md, Section 9.2), and split them into chunks, one list per 
 
 The gaps are those of gwpy-experiments' dq_data, version v3: stretches between consecutive production Omicron
 triggers whose whitened Q-transform passes the Gaussianity test (p-value above P_VALUE). One glitch goes at the centre
-of each gap, inside a stretch of STRETCH seconds centred on it: one Omicron chunk (chunk-duration 124 s in
-omicron_production.ini), so Omicron estimates the spectrum from as much real data as in production.
+of each gap, GLITCH_OFFSET seconds into a stretch of STRETCH seconds. Omicron and sgnax both cut the stretch into 64 s
+segments overlapping by 4 s from its start (0-64, 60-124, 120-184 s), and the glitch is the centre of the third: Omicron
+analyses its first ANALYSED = 184 s as one chunk (omicron_production.ini); sgnax analyses all of it, and needs the
+120 s before the glitch's segment for its running PSD to settle and the 40 s after it because its whitened output
+stops ~36 s before the end of the data (run 5's 124 s frames lost every glitch's segment, 26 Dec 2026).
 
 - A class's glitch must fit in its gap: duration (the config's) + 2 * MARGIN <= gap length. Classes are served from
   the longest glitch down, so the long scattered-light trains get the long gaps; within a class the gaps are drawn at
@@ -46,7 +49,8 @@ import yaml
 from gwdatafind import find_urls
 
 P_VALUE = 0.05  # a gap is clean above this (dq_data's threshold)
-STRETCH = 124  # s, one Omicron chunk (omicron_production.ini, chunk-duration)
+STRETCH = 224  # s of real strain per frame (the docstring)
+GLITCH_OFFSET = 152  # s from the stretch's start to the gap's centre: the middle of the third 64 s segment
 MARGIN = 0.5  # s kept free between the glitch's ends and the gap's ends
 # v3's strain per (detector, run), as dq_data's clean_data_utils: the channel and its frame types, preferred first
 SOURCES = {
@@ -69,7 +73,7 @@ def clean_gaps(tables: list) -> pd.DataFrame:
     gaps = pd.concat(gaps, ignore_index=True).rename(columns={"start_time": "gap_start", "end_time": "gap_end"})
     gaps["centre"] = (gaps["gap_start"] + gaps["gap_end"]) / 2
     # an integer start keeps the frame names whole seconds (make_injections.py names frames by GPS second)
-    gaps["start"] = np.floor(gaps["centre"]).astype(int) - STRETCH // 2
+    gaps["start"] = np.floor(gaps["centre"]).astype(int) - GLITCH_OFFSET
     return gaps.sort_values("centre").reset_index(drop=True)
 
 
