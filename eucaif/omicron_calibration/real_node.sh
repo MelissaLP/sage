@@ -100,8 +100,10 @@ END
 BATCH=10
 
 unpack_images() {
-    export APPTAINER_TMPDIR=$PWD/apptainer_tmp
-    mkdir -p "$APPTAINER_TMPDIR"
+    # apptainer's default temporary and cache folders lie outside the job's folder, on a read-only file system at
+    # CIT (26 Dec 2026), so both go inside it
+    export APPTAINER_TMPDIR=$PWD/apptainer_tmp APPTAINER_CACHEDIR=$PWD/apptainer_cache
+    mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
     # each image is deleted as soon as it is unpacked, so the job never holds both images and both folders at once
     apptainer build --sandbox sage_box sage_cpu_v2.sif
     rm -f sage_cpu_v2.sif
