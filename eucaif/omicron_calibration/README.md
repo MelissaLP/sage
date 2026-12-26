@@ -939,6 +939,7 @@ sgnax image `sgnax:main` built 11 Dec 2026: sgnax 0.4.1.dev36+g5f3e25d7a, sgn-li
    Not during trencadis's phase 1: it would change the data between models.
 5. Real noise (Section 9.2).
 6. Compare duration, bandwidth, $Q$ and frequencies too, for gengli 2.
+7. Efficiency: one Omicron call per batch (`omicron segments.txt parameters.txt`, per-frame fallback on failure) instead of one per frame, whose ~6 s start-up is ~20 % of a CHUNK job; check the triggers match first.
 
 ## 12. Running it
 
