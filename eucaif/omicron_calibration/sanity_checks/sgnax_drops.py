@@ -43,10 +43,16 @@ def frame_starts() -> list:
     return sorted(starts)
 
 
+def sgnax_logs() -> list:
+    """Return the logs holding sgnax's messages: the SGNAX nodes' (runs 4 and 5) or the CHUNK jobs' (run 6 on)."""
+    logs = list(RUN.glob("logs/sgnax_SGNAX_*.err")) + list(RUN.glob("logs/chunk_CHUNK_*.err"))
+    return sorted(logs)
+
+
 def dropped_chunks() -> pd.DataFrame:
     """Return one row per dropped chunk in the SGNAX logs: the node's log file and the chunk's GPS."""
     rows = []
-    for path in sorted(RUN.glob("logs/sgnax_SGNAX_*.err")):
+    for path in sgnax_logs():
         for line in path.read_text().splitlines():
             match = DROP_PATTERN.search(line)
             if match:
@@ -161,8 +167,8 @@ def main() -> None:
         return
     starts = pd.Series(frame_starts())
     dropped = dropped_chunks()
-    logs = list(RUN.glob("logs/sgnax_SGNAX_*.err"))
-    print(f"{RUN.name}: {dropped['log'].nunique()} of {len(logs)} SGNAX logs dropped chunks, {len(dropped)} in total")
+    logs = sgnax_logs()
+    print(f"{RUN.name}: {dropped['log'].nunique()} of {len(logs)} sgnax logs dropped chunks, {len(dropped)} in total")
     if dropped.empty:
         print_trigger_rate()
         return

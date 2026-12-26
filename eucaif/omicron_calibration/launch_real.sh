@@ -3,19 +3,22 @@
 # every set (an observing run and a detector) prepared in /scratch/melissa.lopez/calibration/<name>/<run>_<ifo> by
 # select_gaps.py (gaps/source.txt and gaps/gaps_chunk_<i>.csv). Per set s and chunk i:
 #
-#   FRAMES_s_i (SAGE's image) --> OMICRON_s_i (igwn env; also the control) --+
-#                            \--> SGNAX_s_i   (sgnax's image) ---------------+--> MATCH_s (once per set)
+#   CHUNK_s_i (one job: frames, Omicron and its control, sgnax; real_node.sh chunk) --> MATCH_s (once per set)
+#
+# One job per chunk, so each chunk waits in the queue once (~37 min per job in run 5, when FRAMES, OMICRON and SGNAX
+# were three nodes of ~10-90 min each). It works batch by batch and deletes the frames, so only triggers come back.
+# The two images come as files from OSDF and are unpacked in the job (CIT's sandbox has no /dev/fuse to mount them).
 #
 # Every detector gets the same Omicron settings (omicron_production.ini), so only the background noise differs
 # between sets: a choice (Virgo's own production settings would also change the search). For each set this writes
 # omicron_injected.ini (the SAGE frames' channel) and omicron_control.ini (the original strain's channel).
 #
-# CIT's free slots have little disk (mostly under 8 GB, 22 Dec 2026), so chunks are small: select_gaps.py --chunks 120
-# gives ~117 glitches, ~1.9 GB of float64 frames (16 MB each), and every node asks for 4 GB of disk (frames, outputs
-# and the image, 0.6-0.75 GB, if HTCondor copies it into the sandbox).
+# Chunk size: select_gaps.py --chunks 70 gives 200 glitches per chunk, ~5.5 h of work (12 s frames, 31 s Omicron, 55 s
+# sgnax per frame, from run 5), so the queue is ~10 % of a job. Disk: the images (1.4 GB) and their unpacked folders,
+# and one batch of frames (~30 x 29 MB): 10 GB asked (the test job's slot had 47 GB free, 26 Dec 2026).
 #
-# Frames and chunk files stay in /scratch (purged after 30 days); each MATCH writes what the plots
-# need into ~/GANs/omicron_calibration/<name>/<run>_<ifo>. It does not submit: it prints the command.
+# The chunk files stay in /scratch (purged after 30 days); each MATCH writes what the plots need into
+# ~/GANs/omicron_calibration/<name>/<run>_<ifo>. It does not submit: it prints the command.
 #
 #   bash launch_real.sh <name> [config]
 #   bash launch_real.sh run4_real eucaif/omicron_calibration/sage_v2_calibration_corrected.yaml
@@ -31,7 +34,7 @@ CONFIG_NAME=$(basename "$CONFIG")
 # dq_data's science segments (get_dq_segments.py), one file per run part and detector: MATCH drops the
 # injections whose stretch is not inside one (match_triggers.py --segments)
 DQ_WORK=/scratch/melissa.lopez/dq_work
-MAX_FRAMES=30  # FRAMES nodes at once over the whole DAG: each fetches SAGE's image and reads ~117 stretches from /ceph
+CONTAINERS=osdf:///igwn/cit/staging/melissa.lopez/containers
 
 mkdir -p "$RUN/logs"
 DAG=$RUN/real.dag
@@ -67,27 +70,17 @@ for source in "$RUN"/*/gaps/source.txt; do
         node=${set}_$i
         # a seed per set and chunk, so no two chunks draw the same glitches
         seed=$((set_number * 1000 + i))
+        mkdir -p "$chunk"
         cat >> "$DAG" << EOF
-JOB FRAMES_$node $HERE/real_image.sub
-VARS FRAMES_$node stage="frames" args="$i $seed $CONFIG_NAME $ifo" container="sage_cpu_v2.sif"
-VARS FRAMES_$node dir="$set_dir" logs="$RUN/logs" memory="4096" disk="4GB" outputs="chunk_$i"
-VARS FRAMES_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, gaps/gaps_chunk_$i.csv"
-CATEGORY FRAMES_$node frames
-RETRY FRAMES_$node 2
-JOB OMICRON_$node $HERE/real.sub
-VARS OMICRON_$node stage="omicron" args="$i" dir="$chunk" logs="$RUN/logs" memory="4096" disk="4GB"
-VARS OMICRON_$node inputs="frames, segments.txt, control.lcf, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py"
-VARS OMICRON_$node outputs="omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt"
-RETRY OMICRON_$node 2
-JOB SGNAX_$node $HERE/real_image.sub
-VARS SGNAX_$node stage="sgnax" args="$i" container="sgnax.sif" dir="$chunk" logs="$RUN/logs" memory="4096" disk="4GB"
-VARS SGNAX_$node inputs="frames, $HERE/run_sgnax.sh" outputs="sgnax_$i"
-RETRY SGNAX_$node 2
-PARENT FRAMES_$node CHILD OMICRON_$node SGNAX_$node
+JOB CHUNK_$node $HERE/real.sub
+VARS CHUNK_$node stage="chunk" args="$i $seed $CONFIG_NAME $ifo" dir="$chunk" logs="$RUN/logs" memory="4096" disk="10GB"
+VARS CHUNK_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, $set_dir/gaps/gaps_chunk_$i.csv, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py, $HERE/run_sgnax.sh, $CONTAINERS/sage_cpu_v2.sif, $CONTAINERS/sgnax.sif"
+VARS CHUNK_$node outputs="injections_$i.csv, omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt, failed_segments_$i.txt, sgnax_$i"
+RETRY CHUNK_$node 2
 EOF
         match_inputs="$match_inputs, $chunk/injections_$i.csv, $chunk/omicron_triggers_$i.h5"
         match_inputs="$match_inputs, $chunk/omicron_control_$i.h5, $chunk/sgnax_$i"
-        chunk_nodes="$chunk_nodes OMICRON_$node SGNAX_$node"
+        chunk_nodes="$chunk_nodes CHUNK_$node"
     done
 
     cat >> "$DAG" << EOF
@@ -102,6 +95,5 @@ EOF
     set_number=$((set_number + 1))
 done
 
-echo "MAXJOBS frames $MAX_FRAMES" >> "$DAG"
-echo "$DAG: $set_number sets, at most $MAX_FRAMES FRAMES nodes at once; results in $RESULTS"
+echo "$DAG: $set_number sets; results in $RESULTS"
 echo "condor_submit_dag $DAG"

@@ -893,9 +893,10 @@ first) and splits them into 20 chunks. Each glitch goes at the centre of its gap
 segment). Its SNR is set against the median Welch ASD (4 s, 50 %) of those 184 s (`make_injections.py --gaps`). A clean gap has no production trigger, so chance matches
 are measured directly: Omicron on the original strain at the same times (`omicron_control.ini`,
 `run_omicron.py --cache --segments`), the control that `match_triggers.py --control` reads. The DAG
-(`launch_real.sh`, `real.sub`, `real_node.sh`) runs on the IGWN pool at CIT, everything by file transfer: per chunk
-FRAMES (SAGE's image), then OMICRON (`igwn-py311-20261013`, the newest igwn environment with pyomicron) and SGNAX
-(sgnax's image), then one MATCH. Frames in `/scratch`, results in `~/GANs/omicron_calibration/<run>`. A limitation by
+(`launch_real.sh`, `real.sub`, `real_node.sh`) runs on the IGWN pool at CIT, everything by file transfer: since run 6
+one CHUNK job per 200 glitches (frames in SAGE's image, Omicron in `igwn-py311-20261013`, sgnax in its image, batch by
+batch, the images unpacked in the job as it has no /dev/fuse), then one MATCH per set; runs 4 and 5 had three nodes
+per chunk, each waiting ~37 min in the queue. Frames in `/scratch`, results in `~/GANs/omicron_calibration/<run>`. A limitation by
 construction: clean gaps are quieter than average, so this tests the spectrum estimate in real noise, not confusion
 with an overlapping real glitch.
 The same runs on O4 and on H1 and V1: `select_gaps.py --run O3|O4 --ifo H1|L1|V1` prepares one set per run and
