@@ -887,9 +887,10 @@ Gaussian value for loud glitches, with more scatter and an upward bias below SNR
 **How it runs (run 4).** Run 3 in real noise: the corrected population in target mode, 14 classes × 1000, so it
 compares glitch class by glitch class with run 3. `select_gaps.py` takes the clean gaps of gwpy-experiments' dq_data
 v3 (O3a and O3b L1, p > 0.05; a class's glitch must fit its gap with 0.5 s to spare, the longest classes served
-first) and splits them into 20 chunks. Each glitch goes at the centre of its gap, in 124 s of real
-`L1:GDS-CALIB_STRAIN` (`L1_HOFT_C00`) centred on it, one Omicron chunk; its SNR is set against the median Welch ASD
-(4 s, 50 %) of those 124 s (`make_injections.py --gaps`). A clean gap has no production trigger, so chance matches
+first) and splits them into 20 chunks. Each glitch goes at the centre of its gap, 152 s into 224 s of real
+`L1:GDS-CALIB_STRAIN` (`L1_HOFT_C00`): the middle of the third 64 s segment for both Omicron (which analyses the first
+184 s, one chunk) and sgnax (the whole frame; runs 4 and 5 used 124 s frames, where sgnax never analysed the glitch's
+segment). Its SNR is set against the median Welch ASD (4 s, 50 %) of those 184 s (`make_injections.py --gaps`). A clean gap has no production trigger, so chance matches
 are measured directly: Omicron on the original strain at the same times (`omicron_control.ini`,
 `run_omicron.py --cache --segments`), the control that `match_triggers.py --control` reads. The DAG
 (`launch_real.sh`, `real.sub`, `real_node.sh`) runs on the IGWN pool at CIT, everything by file transfer: per chunk
@@ -904,6 +905,7 @@ only in O4; V1: `Hrec_hoft_16384Hz` from `V1Online`, float32 converted to float6
 (`omicron_production.ini`, with the set's channels: `launch_real.sh` writes `omicron_injected.ini` and
 `omicron_control.ini`), so between sets only the background noise changes: a choice, rather than Virgo's own
 production settings. Rates play no part: each class gets a fixed number of glitches.
+sgnax image `sgnax:main` built 11 Dec 2026: sgnax 0.4.1.dev36+g5f3e25d7a, sgn-ligo 0.7.0, sgn-ts 0.14.2, sgn 0.12.2.
 
 ## 10. Limitations
 
