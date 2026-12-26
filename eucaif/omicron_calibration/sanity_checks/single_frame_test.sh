@@ -32,7 +32,7 @@ apptainer exec -B "$PWD,$SAGE,$frames_top" --env PYTHONPATH="$SAGE",OMP_NUM_THRE
 
 # Omicron on the frame's first 184 s, with the production settings on the SAGE channel (launch_real.sh's write_ini)
 sed -e "s|^frametype = .*|frametype = ${ifo}_SAGE|" -e "s|^channels = .*|channels = $ifo:SAGE-INJ_STRAIN|" \
-    "$CALIBRATION/omicron_production.ini" > omicron_injected.ini
+    -e "s|^chunk-duration = .*|chunk-duration = 184|" "$CALIBRATION/omicron_production.ini" > omicron_injected.ini
 python "$CALIBRATION/run_omicron.py" chunk_test/frames --segments chunk_test/segments.txt --ini omicron_injected.ini \
     --out-dir omicron_out
 

@@ -6,9 +6,10 @@ The gaps are those of gwpy-experiments' dq_data, version v3: stretches between c
 triggers whose whitened Q-transform passes the Gaussianity test (p-value above P_VALUE). One glitch goes at the centre
 of each gap, GLITCH_OFFSET seconds into a stretch of STRETCH seconds. Omicron and sgnax both cut the stretch into 64 s
 segments overlapping by 4 s from its start (0-64, 60-124, 120-184 s), and the glitch is the centre of the third: Omicron
-analyses its first ANALYSED = 184 s as one chunk (omicron_production.ini); sgnax analyses all of it, and needs the
+analyses its first 184 s as one chunk (launch_real.sh sets chunk-duration 184); sgnax analyses all of it, and needs the
 120 s before the glitch's segment for its running PSD to settle and the 40 s after it because its whitened output
-stops ~36 s before the end of the data (run 5's 124 s frames lost every glitch's segment, 26 Dec 2026).
+stops before the end of the data (~36 s in a 124 s frame, ~18 s in a 224 s one; run 5's 124 s frames lost every
+glitch's segment, 26 Dec 2026).
 
 - A class's glitch must fit in its gap: duration (the config's) + 2 * MARGIN <= gap length. Classes are served from
   the longest glitch down, so the long scattered-light trains get the long gaps; within a class the gaps are drawn at

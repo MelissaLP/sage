@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 from gwpy.timeseries import TimeSeries
 
-from common import RUN, STRETCH
+from common import ANALYSED, RUN, STRETCH
 
 matplotlib.use("Agg")
 F_LOW = 10.0  # Hz, as frame_snr_check.py
@@ -33,7 +33,9 @@ HALF_WINDOW = 0.5  # s shown on each side of the glitch
 
 def band_snr(glitch: np.ndarray, original: TimeSeries, f_max: float) -> float:
     """Return the optimal SNR of ``glitch`` from F_LOW to ``f_max`` against the median Welch ASD of ``original``."""
-    asd = original.asd(fftlength=4, overlap=2, method="median", window="hann")
+    # as make_injections.py: the ASD of the frame's first ANALYSED s
+    start = original.t0.value
+    asd = original.crop(start, start + ANALYSED).asd(fftlength=4, overlap=2, method="median", window="hann")
     dt = original.dt.value
     spectrum = np.fft.rfft(glitch) * dt
     frequencies = np.fft.rfftfreq(len(glitch), dt)

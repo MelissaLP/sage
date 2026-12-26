@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 from gwpy.timeseries import TimeSeries
 
-from common import PRELIM, RUN, STRETCH
+from common import ANALYSED, PRELIM, RUN, STRETCH
 
 F_LOW = 10.0  # Hz, a choice: the lowest frequency Omicron searches (omicron_production.ini)
 CLASSES = ["Ringdown", "Blip", "KoiFish", "SineGaussian"]
@@ -32,7 +32,9 @@ FRACTION_EDGES = [0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.0]
 def optimal_snr(glitch: TimeSeries, original: TimeSeries) -> tuple:
     """Return the optimal SNR of ``glitch`` against the median Welch ASD of ``original``, the fraction of its square
     above HIGH_FREQUENCY, and the frequency below which half of it lies."""
-    asd = original.asd(fftlength=4, overlap=2, method="median", window="hann")
+    # as make_injections.py: the ASD of the frame's first ANALYSED s
+    start = original.t0.value
+    asd = original.crop(start, start + ANALYSED).asd(fftlength=4, overlap=2, method="median", window="hann")
     dt = glitch.dt.value
     spectrum = np.fft.rfft(glitch.value) * dt
     frequencies = np.fft.rfftfreq(len(glitch), dt)

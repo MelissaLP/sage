@@ -15,6 +15,8 @@ CALIBRATION = Path(__file__).resolve().parent.parent
 CONFIG = CALIBRATION / "sage_v2_calibration_corrected.yaml"
 # s per frame, as select_gaps.py and make_injections.py: runs 4 and 5 had 124 s frames, later runs 224 s
 STRETCH = 124 if RUN_NAME in ("run4_real", "run5_real") else 224
+# s from the frame's start whose ASD set the glitch's SNR (make_injections.py): all of it in runs 4 and 5
+ANALYSED = 124 if RUN_NAME in ("run4_real", "run5_real") else 184
 MIN_WINDOW = 0.1  # s, match_triggers.py's default --min-window
 
 # match_triggers.py sits one folder up: import its trigger reading and matching instead of copying them

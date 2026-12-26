@@ -37,12 +37,13 @@ mkdir -p "$RUN/logs"
 DAG=$RUN/real.dag
 echo "# real-noise calibration $NAME, $CONFIG; made by launch_real.sh" > "$DAG"
 
-# Omicron's production settings with one channel and frame type swapped in
+# Omicron's production settings with one channel and frame type swapped in, and a 184 s chunk: the frames' first
+# 184 s as one chunk of three 64 s segments, the glitch mid-third (select_gaps.py)
 write_ini() {
     local out=$1 frametype=$2 channel=$3
-    echo "; written by launch_real.sh: omicron_production.ini on $channel" > "$out"
+    echo "; written by launch_real.sh: omicron_production.ini on $channel, chunk-duration 184" > "$out"
     sed -e "s|^frametype = .*|frametype = $frametype|" -e "s|^channels = .*|channels = $channel|" \
-        "$HERE/omicron_production.ini" >> "$out"
+        -e "s|^chunk-duration = .*|chunk-duration = 184|" "$HERE/omicron_production.ini" >> "$out"
 }
 
 set_number=0

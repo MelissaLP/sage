@@ -146,7 +146,7 @@ def parse_args() -> argparse.Namespace:
 
 REAL_CHANNEL = "L1:GDS-CALIB_STRAIN"  # v3's O3 strain (dq_data); select_gaps.py's channel column, if any, wins
 STRETCH = 224  # s per frame, as select_gaps.py
-ANALYSED = 184  # s from the frame's start that Omicron analyses, one chunk (omicron_production.ini, chunk-duration)
+ANALYSED = 184  # s from the frame's start that Omicron analyses, one chunk (launch_real.sh's chunk-duration)
 
 
 def read_stretch(paths: list, start: int, channel: str = REAL_CHANNEL) -> tuple:
