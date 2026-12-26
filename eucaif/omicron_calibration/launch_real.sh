@@ -15,9 +15,8 @@
 #
 # Chunk size: select_gaps.py --chunks 70 gives 200 glitches per chunk, ~5.5 h of work (12 s frames, 31 s Omicron, 55 s
 # sgnax per frame, from run 5), so the queue is ~10 % of a job. Disk: the images (1.4 GB) and their unpacked folders,
-# and one batch of frames: a running job held 4.6 GiB of unpacked images (sage_box 2.4G, sgnax_box 2.2G) and 267 MB
-# of batch, 4.9 GiB in all (26 Dec 2026; 3.5 GB jobs were held over disk). 5500000 KiB (5.25 GiB) is asked, a choice:
-# it leaves ~0.35 GiB of room and still fits the free CIT slots of ~5.4 GiB, where 6 GB fitted almost none.
+# and one batch of frames. The frames are made in igwn, so only sgnax's image is unpacked (2.2 GiB; with SAGE's too,
+# 4.6 GiB, which few CIT slots had free, 26 Dec 2026); a batch adds ~0.3 GB. 3.5 GB is asked, a choice: ~1 GB of room.
 #
 # The chunk files stay in /scratch (purged after 30 days); each MATCH writes what the plots need into
 # ~/GANs/omicron_calibration/<name>/<run>_<ifo>. It does not submit: it prints the command.
@@ -75,8 +74,8 @@ for source in "$RUN"/*/gaps/source.txt; do
         mkdir -p "$chunk"
         cat >> "$DAG" << EOF
 JOB CHUNK_$node $HERE/real.sub
-VARS CHUNK_$node stage="chunk" args="$i $seed $CONFIG_NAME $ifo" dir="$chunk" logs="$RUN/logs" memory="4096" disk="5500000"
-VARS CHUNK_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, $set_dir/gaps/gaps_chunk_$i.csv, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py, $HERE/run_sgnax.sh, $CONTAINERS/sage_cpu_v2.sif, $CONTAINERS/sgnax.sif"
+VARS CHUNK_$node stage="chunk" args="$i $seed $CONFIG_NAME $ifo" dir="$chunk" logs="$RUN/logs" memory="4096" disk="3500MB"
+VARS CHUNK_$node inputs="$SAGE/sage, $HERE/make_injections.py, $SAGE/$CONFIG, $set_dir/gaps/gaps_chunk_$i.csv, $set_dir/omicron_injected.ini, $set_dir/omicron_control.ini, $HERE/run_omicron.py, $HERE/pack_triggers.py, $HERE/run_sgnax.sh, $CONTAINERS/sgnax.sif"
 VARS CHUNK_$node outputs="injections_$i.csv, omicron_triggers_$i.h5, omicron_control_$i.h5, parameters_$i.txt, failed_segments_$i.txt, sgnax_$i"
 RETRY CHUNK_$node 2
 EOF

@@ -91,7 +91,7 @@ END
 }
 
 # A chunk's three stages in one job, so it waits in the queue once (~37 min in run 5, against ~1 h of work per node):
-# the gaps in batches of BATCH, each made into frames (SAGE's image), searched by Omicron (and its control) and sgnax,
+# the gaps in batches of BATCH, each made into frames (igwn), searched by Omicron (and its control) and sgnax,
 # its triggers packed and its frames deleted, so the job holds one batch of frames (~10 x 29 MB) at a time.
 # BATCH is a choice: 10 keeps the disk request small (CIT slots with much free disk are few, 26 Dec 2026), and each
 # batch only adds a few seconds of start-up, against ~15 min of work.
@@ -104,9 +104,8 @@ unpack_images() {
     # CIT (26 Dec 2026), so both go inside it
     export APPTAINER_TMPDIR=$PWD/apptainer_tmp APPTAINER_CACHEDIR=$PWD/apptainer_cache
     mkdir -p "$APPTAINER_TMPDIR" "$APPTAINER_CACHEDIR"
-    # each image is deleted as soon as it is unpacked, so the job never holds both images and both folders at once
-    apptainer build --sandbox sage_box sage_cpu_v2.sif
-    rm -f sage_cpu_v2.sif
+    # only sgnax's image: the frames are made in igwn, since SAGE's unpacked image (2.4 GiB) with sgnax's (2.2 GiB)
+    # left too few CIT slots with enough disk (26 Dec 2026)
     apptainer build --sandbox sgnax_box sgnax.sif
     rm -f sgnax.sif
     echo "images unpacked: ${SECONDS} s"
@@ -123,10 +122,14 @@ split_batches() {
 
 batch_frames() {
     local batch=$1 seed=$2 config=$3 ifo=$4
-    # the strain is read from /ceph, as the FRAMES node did; the sage package came with the job
-    apptainer exec -B "$PWD,/ceph" --env PYTHONPATH="$PWD",OMP_NUM_THREADS=1 sage_box \
+    # in igwn, not SAGE's image (tested on one frame, 26 Dec 2026); the strain is read from /ceph and the sage package
+    # came with the job. In a subshell, so conda's environment stays out of the apptainer calls
+    (
+        activate_igwn
+        export PYTHONPATH=$PWD OMP_NUM_THREADS=1
         python make_injections.py --config "$config" --gaps "gaps_batch_${batch}.csv" --ifo "$ifo" --omicron-target \
-        --f-low 10 --f-high 2048 --seed "$seed" --out-dir "batch_${batch}"
+            --f-low 10 --f-high 2048 --seed "$seed" --out-dir "batch_${batch}"
+    )
 }
 
 batch_omicron() {
