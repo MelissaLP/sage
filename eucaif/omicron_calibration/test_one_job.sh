@@ -6,6 +6,9 @@ echo "host $(hostname), $(date)"
 apptainer --version || echo "FAIL: no apptainer"
 # A .sif is mounted with squashfuse, which needs /dev/fuse: CIT's job sandbox has none (26 Dec 2026). --unsquash
 # unpacks the image into a temporary folder instead. Each image is tried both ways, timed.
+# The unpacked image goes into the job's own folder, not the node's /tmp, which may be small or shared
+export APPTAINER_TMPDIR=$PWD/apptainer_tmp
+mkdir -p "$APPTAINER_TMPDIR"
 for mode in "" "--unsquash"; do
     SECONDS=0
     apptainer exec $mode sgnax.sif sgnax-qtransform --help > sgnax_help.txt && echo "sgnax ok ($mode)" \
