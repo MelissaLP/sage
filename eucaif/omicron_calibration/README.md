@@ -780,9 +780,8 @@ notation above (file names relative to `src/sgnax/`):
   Tiles are spaced by the Q-pipeline's metric: a step $2\sqrt{\mu/3}$ for a maximum mismatch $\mu$ (`metric.py`).
 - **The same estimator.** The coefficients are normalised so that whitened Gaussian noise gives
   $\langle|X^\text{wh}|^2\rangle = 2$, and the SNR is $\hat\rho = \sqrt{|X^\text{wh}|^2 - 2}$, set to 0 below 2: Omicron's
-  Eq. 2. One difference: each tile's $|X^\text{wh}|^2$ is divided by the noise variance measured in its own stretch of
-  the chunk (`local_variance`). In stationary Gaussian noise this is 1 on average, so it changes $\hat\rho$ only by
-  noise.
+  Eq. 2. One difference: each tile's $|X^\text{wh}|^2$ is divided by a fixed correction for the chunk's window
+  (`local_variance`), which is 1 away from the edges.
 - **The same reported tile.** Tiles closer in time than `cluster-dt` (0.1 s) form a cluster, which reports its
   loudest tile (`transforms/trigger_clusterer.py`). Omicron also reports the loudest tile.
 - **Its own whitening.** sgnax estimates the PSD from the data as it streams, so its first tens of seconds are whitened
