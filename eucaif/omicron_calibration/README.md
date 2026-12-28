@@ -929,6 +929,12 @@ sgnax image `sgnax:main` built 11 Dec 2026: sgnax 0.4.1.dev36+g5f3e25d7a, sgn-li
    six times per frame in run 2, all found by sgnax. Untested: Omicron's triggers around those times.
 8. **One detector and one spectrum per measurement** (L1, O3). $\bar k$ depends on the spectrum through the whitening, most
    for glitches with low-frequency energy; the model gives H1 within 0.05 of L1 (Section 6.4).
+9. **O3's real strain is not reliable at 10–16 Hz.** We use `GDS-CALIB_STRAIN`, the production triggers' channel, which
+   keeps the calibration lines. The 4 s windows that set the target SNR (Section 9.2) smear these lines, so the noise
+   there is only 0.45 (L1) and 0.55 (H1) of the estimate, and a glitch entirely in this band is 2.2 (L1) and 1.7 (H1)
+   times louder than its target says. From 16 to 24 Hz the factor is 1.03 (L1) and 1.22 (H1), and above 24 Hz at most
+   1.07. sgnax's 16 s windows resolve the lines, so below 24 Hz its SNRs exceed Omicron's, mostly in O3 H1
+   (`sanity_checks/sgnax_psd.py`, `sgnax_tail.py`). The corrections, measured in Gaussian noise, are not affected.
 
 ## 11. Next
 
