@@ -1,0 +1,66 @@
+"""
+Running the deep learning models from model.py.
+
+For Approach 1: Applied on stored glitch frame files (hdf5). Outputs losses, saved outputs and plots.
+
+    python inference.py models/unet_f64_best.pth datasets/val.h5 --n-frames 1000
+
+Prints MSE of the model along with plots of the first few frames. 
+"""
+
+import argparse
+import os
+import sys
+
+import torch
+from torch.utils.data import DataLoader, Subset
+import matplotlib
+matplotlib.use("Agg") # no display so that the code keeps running
+import matplotlib.pyplot as plt
+from tqdm import tqdm
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from model import QTransformPairs, UNet, load_model
+from eucaif.glitch_frames.glitch_frames import StoredGlitchFrames
+from make_qtransform_images import QTransformImager
+
+p = argparse.ArgumentParser()
+p.add_argument("checkpoint")
+p.add_argument("h5", help="stored frames (HDF5)")
+p.add_argument("--n-frames", type=int, default=1000)
+p.add_argument("--n-plots", type=int, default=4)
+p.add_argument("--plot-dir", default="plots")
+args = p.parse_args()
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+features = torch.load(args.checkpoint, map_location="cpu")["features"]
+model, ckpt = load_model(args.checkpoint, UNet(in_channels=1, out_channels=1, features=features), device)
+
+frames = StoredGlitchFrames(args.h5)
+qt = QTransformImager.from_frames(frames).qt.to(device)
+pairs = QTransformPairs(DataLoader(Subset(frames, range(min(args.n_frames, len(frames)))), batch_size=1, num_workers=4), qt, device)
+os.makedirs(args.plot_dir, exist_ok=True)
+
+mse_model, mse_identity = [], []
+for i, (inp, target) in enumerate(tqdm(pairs)):
+    # convolutions in bf16 on a GPU (half the activation memory); output back to fp32 for the MSE
+    with torch.no_grad(), torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+        out = model(inp).float()
+
+    # MSE errors for the model outputs vs target and for the input vs target 
+    mse_model.append((out - target).pow(2).mean().item())
+    mse_identity.append((inp - target).pow(2).mean().item()) # "do nothing" baseline
+
+    if i < args.n_plots: # input, output, target and error, as in the notebook
+        inp, out, target = inp[0, 0].cpu(), out[0, 0].cpu(), target[0, 0].cpu()
+        fig, axes = plt.subplots(4, 1, figsize=(12, 12), constrained_layout=True)
+        for ax, title, img in zip(axes, ["input", "model output", "target"], [inp, out, target]):
+            ax.imshow(img, aspect="auto", vmin=0, vmax=3.3)
+            ax.set_title(title)
+        axes[3].imshow(out - target, aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1)
+        axes[3].set_title(f"output - target (MSE {mse_model[-1]:.4f})")
+        fig.savefig(f"{args.plot_dir}/frame_{i:04d}.png")
+        plt.close(fig)
+
+print(f"{len(mse_model)} frames | MSE model {sum(mse_model) / len(mse_model):.4f} "
+      f"| input vs target {sum(mse_identity) / len(mse_identity):.4f}")

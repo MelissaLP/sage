@@ -1,0 +1,104 @@
+"""Training the models.
+
+    python train_qtransform_unet.py ../eucaif/glitch_frames/sage_analytic_glitches_dense.yaml datasets/val.h5
+
+Rerunning this automatically handles interruptions in the training.
+"""
+
+import argparse
+import os
+import sys
+
+import torch
+from torch import nn, optim
+from torch.utils.data import DataLoader
+from tqdm import tqdm
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")) # the SAGE repo root
+from eucaif.glitch_frames.glitch_frames import GlitchFramesOnTheFly, StoredGlitchFrames
+from make_qtransform_images import QTransformImager
+from qtransform_unet import QTransformPairs, UNet
+
+p = argparse.ArgumentParser()
+p.add_argument("config", help="glitch config (YAML) for the training frames")
+p.add_argument("val", help="stored validation frames (HDF5)")
+p.add_argument("--features", type=int, nargs="+", default=[64, 128, 256, 512])
+p.add_argument("--batch-size", type=int, default=4)
+p.add_argument("--epochs", type=int, default=50)
+args = p.parse_args()
+
+device = "cuda" if torch.cuda.is_available() else "cpu"
+
+train = GlitchFramesOnTheFly(args.config, batch_size=args.batch_size, batches_per_epoch=1000, seed=0, device=device)
+qt = QTransformImager.from_frames(train).qt.to(device)
+train_pairs = QTransformPairs(DataLoader(train, batch_size=None, num_workers=0), qt, device)
+val_pairs = QTransformPairs(DataLoader(StoredGlitchFrames(args.val), batch_size=args.batch_size, num_workers=4), qt, device)
+
+# Model definition and parameter section
+model = UNet(in_channels=1, out_channels=1, features=args.features).to(device)
+loss_fn = nn.MSELoss()
+optimizer = optim.AdamW(model.parameters(), lr=1e-3)
+scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.1, patience=4)
+early_stopping_patience = 5
+
+os.makedirs("models", exist_ok=True)
+best_path = f"models/unet_f{args.features[0]}_best.pth"
+last_path = f"models/unet_f{args.features[0]}_last.pth"
+
+# loading model if already stored
+start_epoch, best_val_loss, patience_counter = 0, float("inf"), 0
+if os.path.exists(last_path):
+    ckpt = torch.load(last_path, map_location=device)
+    model.load_state_dict(ckpt["model"])
+    optimizer.load_state_dict(ckpt["optimizer"])
+    scheduler.load_state_dict(ckpt["scheduler"])
+    start_epoch, best_val_loss, patience_counter = ckpt["epoch"] + 1, ckpt["best_val_loss"], ckpt["patience_counter"]
+    print(f"resuming from {last_path} at epoch {start_epoch + 1}")
+
+def save_checkpoint(path):
+    torch.save({"model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scheduler": scheduler.state_dict(),
+                "epoch": epoch,
+                "best_val_loss": best_val_loss,
+                "patience_counter": patience_counter,
+                "features": args.features},
+               path)
+
+def run_epoch(pairs, training:bool):
+    """Forward pass with weight updates determined by training"""
+    model.train(training)
+    losses = []
+    for inp, target in tqdm(pairs, leave=False):
+        # enables gradient updates if training is true and is being done on GPU.
+        # Additionallly convolutions are done in bf16 (half the activation memory), and loss computed in fp32
+        # (autocast is only applied in the case of GPU since bf16 is slow on most CPUs but optimized for GPUs)
+        with torch.set_grad_enabled(training), torch.autocast(device, dtype=torch.bfloat16, enabled=device == "cuda"):
+            loss = loss_fn(model(inp).float(), target)
+        if training:
+            # Backward pass (bf16 has fp32's range, so no GradScaler is needed)
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+        losses.append(loss.item())
+    return sum(losses) / len(losses)
+
+# main training loop
+for epoch in range(start_epoch, args.epochs):
+    train.set_epoch(epoch)
+    train_loss = run_epoch(train_pairs, training=True)
+    val_loss = run_epoch(val_pairs, training=False)
+    scheduler.step(val_loss)
+    print(f"Epoch {epoch + 1}/{args.epochs} | train {train_loss:.4f} | val {val_loss:.4f} "
+          f"| lr {optimizer.param_groups[0]['lr']:.1e}", flush=True)
+
+    if val_loss < best_val_loss:
+        best_val_loss, patience_counter = val_loss, 0
+        save_checkpoint(best_path)
+    else:
+        patience_counter += 1
+    save_checkpoint(last_path)
+
+    if patience_counter >= early_stopping_patience:
+        print("Early stopping.")
+        break
