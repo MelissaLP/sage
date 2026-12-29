@@ -1,16 +1,27 @@
 """
 Running the deep learning models from model.py.
 
-For Approach 1: Applied on stored glitch frame files (hdf5). Outputs losses, saved outputs and plots.
+For Approach 1: Applied on stored glitch frame files (hdf5). Prints the MSE losses and saves plots of the first few frames.
 
-    python inference.py models/unet_f64_best.pth datasets/val.h5 --n-frames 1000
+Generate the stored frames for validation first. From the SAGE repo root:
 
-Prints MSE of the model along with plots of the first few frames. 
+    mkdir -p autoencoder_experimentation/datasets
+    PYTHONPATH=. python eucaif/glitch_frames/make_glitch_dataset.py eucaif/glitch_frames/sage_analytic_glitches_dense.yaml \\
+        --n-frames 10000 --seed 1 --out autoencoder_experimentation/datasets/val.h5 [--device cuda]
+    PYTHONPATH=. python eucaif/glitch_frames/make_glitch_dataset.py eucaif/glitch_frames/sage_analytic_glitches_dense.yaml \\
+        --n-frames 10000 --seed 2 --out autoencoder_experimentation/datasets/test.h5 [--device cuda]
+
+Then, from autoencoder_experimentation/:
+
+    python inference.py models/unet_f64_best.pth datasets/test.h5 --n-frames 1000
+
+Prints MSE of the model along with plots of the first few frames (saved as PNGs in --plot-dir, default plots/).
 """
 
 import argparse
 import os
 import sys
+from pathlib import Path
 
 import torch
 from torch.utils.data import DataLoader, Subset

@@ -36,7 +36,7 @@ class UNet(nn.Module):
         self.pool = nn.MaxPool2d(kernel_size=2, stride=2)
 
         # encoder
-        # dimensions get halved at each convolution from (256,896) to (16,56)
+        # dimensions get halved at each step from (256,896) to (16,56)
         # channels go from 1 to 512
         for feature in features:
             self.encoder.append(DoubleConv(in_channels=in_channels, out_channels=feature))

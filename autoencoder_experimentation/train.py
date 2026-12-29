@@ -1,6 +1,6 @@
 """Training the models.
 
-    python train_qtransform_unet.py ../eucaif/glitch_frames/sage_analytic_glitches_dense.yaml datasets/val.h5
+    python train.py ../eucaif/glitch_frames/sage_analytic_glitches_dense.yaml datasets/val.h5
 
 Rerunning this automatically handles interruptions in the training.
 """
@@ -17,7 +17,7 @@ from tqdm import tqdm
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")) # the SAGE repo root
 from eucaif.glitch_frames.glitch_frames import GlitchFramesOnTheFly, StoredGlitchFrames
 from make_qtransform_images import QTransformImager
-from qtransform_unet import QTransformPairs, UNet
+from model import QTransformPairs, UNet
 
 p = argparse.ArgumentParser()
 p.add_argument("config", help="glitch config (YAML) for the training frames")
