@@ -11,7 +11,10 @@ From: condaforge/miniforge3:24.11.3-0
     # CUDA version to build for (12.6 runs on any node whose NVIDIA driver supports CUDA >= 12.6)
     CONDA_OVERRIDE_CUDA=12.6 conda create -y -p /opt/conda/envs/sage -c conda-forge python=3.11 \
         "numpy>=1.24,<2.4" "scipy>=1.10,<1.17" "h5py>=3.8" tqdm pyyaml matplotlib pillow gwosc requests \
+        "pycbc>=2.2" "lalsuite>=7.0" \
         "pytorch[version='>=2.1,<2.11',build=cuda*]"
+    # pycbc + lalsuite: sage's noise generation gets the detector ASD (e.g. aLIGOZeroDetHighPower) from
+    # pycbc.psd, which computes it with lal/lalsimulation. They are imported only when noise is generated
     conda clean -afy
 
 %environment
@@ -21,5 +24,5 @@ From: condaforge/miniforge3:24.11.3-0
     export MPLCONFIGDIR=${TMPDIR:-/tmp}/matplotlib XDG_CACHE_HOME=${TMPDIR:-/tmp}/cache MPLBACKEND=Agg
 
 %test
-    # no GPU at build time: only check that torch is a CUDA build
-    /opt/conda/envs/sage/bin/python -c "import torch, numpy, scipy, h5py, yaml, matplotlib, PIL, tqdm; print('ok', torch.__version__, 'CUDA', torch.version.cuda); assert torch.version.cuda"
+    # no GPU at build time: check that torch is a CUDA build, and that pycbc can make the ASD the dataset uses
+    /opt/conda/envs/sage/bin/python -c "import torch, numpy, scipy, h5py, yaml, matplotlib, PIL, tqdm, lalsimulation, pycbc.psd; psd = pycbc.psd.aLIGOZeroDetHighPower(2049, 1.0, 10.0); print('ok', torch.__version__, 'CUDA', torch.version.cuda, 'pycbc', pycbc.__version__); assert torch.version.cuda"
