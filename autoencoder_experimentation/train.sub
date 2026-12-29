@@ -1,0 +1,42 @@
+# HTCondor: train the approach-1 U-Net on one GPU node (train_job.sh: make val.h5, then train.py).
+#
+# Once, on the submit machine (e.g. ldas-grid), with the repo in ~/sage:
+#   cd ~/sage && apptainer build sage_gpu.sif autoencoder_experimentation/sage_gpu.def
+# Then, every time:
+#   cd ~/sage/autoencoder_experimentation && mkdir -p models logs && condor_submit train.sub
+#   condor_q                     # job status;  tail -f logs/train.out  for the epoch lines
+#
+# Jobs don't see your home directory: only transfer_input_files reach the job, and only models/ comes back
+# (to ~/sage/autoencoder_experimentation/models). It also comes back if the job is evicted, and is sent
+# in again when it restarts, so train.py resumes from the last epoch.
+
+repo = $ENV(HOME)/sage
+
+universe              = container
+container_image       = $(repo)/sage_gpu.sif
+executable            = train_job.sh
+arguments             = "--features 64 128 256 512 --batch-size 32 --epochs 50"
+# progress bars update once a minute in the log instead of several times a second
+environment           = "TQDM_MININTERVAL=60"
+
+request_gpus   = 1
+# batch 32 with the 64-channel U-Net needs ~25 GB of GPU memory (3.5 GB at batch 4 on the laptop), so ask for >= 40 GB
+require_gpus   = (GlobalMemoryMb >= 40000)
+request_cpus   = 4
+request_memory = 16 GB
+request_disk   = 20 GB
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT_OR_EVICT
+transfer_input_files    = $(repo)/sage, $(repo)/eucaif, train.py, model.py, make_qtransform_images.py, models
+transfer_output_files   = models
+initialdir              = $(repo)/autoencoder_experimentation
+
+output = logs/train.out
+error  = logs/train.err
+log    = logs/train.log
+
+# the accounting group of the existing SAGE jobs (eucaif/vigilant/*.sub): check that it is the right one for you
+accounting_group      = ligo.dev.o4.detchar.glitch_classification.lib
+accounting_group_user = $ENV(USER)
+queue

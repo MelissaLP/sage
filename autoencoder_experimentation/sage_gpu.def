@@ -1,0 +1,25 @@
+# Apptainer image for training on a GPU node (train.sub): Python 3.11 with CUDA torch and what train.py needs.
+# Same idea as eucaif/vigilant/sage_cpu.def: SAGE itself is not installed, the job brings its copy of the code,
+# so the image needs no rebuild when the code changes. Build it once on the submit machine (~5 GB):
+#
+#   cd ~/sage && apptainer build sage_gpu.sif autoencoder_experimentation/sage_gpu.def
+Bootstrap: docker
+From: condaforge/miniforge3:24.11.3-0
+
+%post
+    # CUDA build of torch from conda-forge. The build machine has no GPU, so CONDA_OVERRIDE_CUDA tells conda which
+    # CUDA version to build for (12.6 runs on any node whose NVIDIA driver supports CUDA >= 12.6)
+    CONDA_OVERRIDE_CUDA=12.6 conda create -y -p /opt/conda/envs/sage -c conda-forge python=3.11 \
+        "numpy>=1.24,<2.4" "scipy>=1.10,<1.17" "h5py>=3.8" tqdm pyyaml matplotlib pillow gwosc requests \
+        "pytorch[version='>=2.1,<2.11',build=cuda*]"
+    conda clean -afy
+
+%environment
+    export PATH=/opt/conda/envs/sage/bin:$PATH
+    export LC_ALL=C
+    # matplotlib wants a writable cache; $HOME is read-only in the container
+    export MPLCONFIGDIR=${TMPDIR:-/tmp}/matplotlib XDG_CACHE_HOME=${TMPDIR:-/tmp}/cache MPLBACKEND=Agg
+
+%test
+    # no GPU at build time: only check that torch is a CUDA build
+    /opt/conda/envs/sage/bin/python -c "import torch, numpy, scipy, h5py, yaml, matplotlib, PIL, tqdm; print('ok', torch.__version__, 'CUDA', torch.version.cuda); assert torch.version.cuda"
