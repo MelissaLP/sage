@@ -70,7 +70,7 @@ for i, (inp, target) in enumerate(tqdm(pairs)):
             ax.set_title(title)
         axes[3].imshow(out - target, aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1)
         axes[3].set_title(f"output - target (MSE {mse_model[-1]:.4f})")
-        fig.savefig(f"{args.plot_dir}/frame_{i:04d}.png")
+        fig.savefig(f"{args.plot_dir}/frame_{i:04d}.pdf")
         plt.close(fig)
 
 print(f"{len(mse_model)} frames | MSE model {sum(mse_model) / len(mse_model):.4f} "
