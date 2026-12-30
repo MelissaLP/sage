@@ -36,6 +36,11 @@ output = logs/train.out
 error  = logs/train.err
 log    = logs/train.log
 
+# send stdout/stderr back to logs/ while the job runs
+# Makes tracking training less stressful
+stream_output = True
+stream_error  = True
+
 # the accounting group of the existing SAGE jobs (eucaif/vigilant/*.sub): check that it is the right one for you
 accounting_group      = ligo.dev.o4.detchar.glitch_classification.lib
 accounting_group_user = $ENV(USER)

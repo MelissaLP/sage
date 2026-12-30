@@ -39,7 +39,7 @@ model = UNet(in_channels=1, out_channels=1, features=args.features).to(device)
 loss_fn = nn.MSELoss()
 optimizer = optim.AdamW(model.parameters(), lr=1e-3)
 scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, factor=0.1, patience=4)
-early_stopping_patience = 5
+early_stopping_patience = 10
 
 os.makedirs("models", exist_ok=True)
 best_path = f"models/unet_f{args.features[0]}_best.pth"

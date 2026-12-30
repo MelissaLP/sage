@@ -52,6 +52,13 @@ qt = QTransformImager.from_frames(frames).qt.to(device)
 pairs = QTransformPairs(DataLoader(Subset(frames, range(min(args.n_frames, len(frames)))), batch_size=1, num_workers=4), qt, device)
 os.makedirs(args.plot_dir, exist_ok=True)
 
+freqs = qt.frequencies.cpu().numpy()
+t0 = float(frames.t[frames.frame_slice[0]] - frames.t[0]) # frame start in the padded series
+times = qt.times.cpu().numpy() - t0 # seconds from the frame start
+extent = (times[0], times[-1], len(freqs) - 0.5, -0.5)
+tick_f = [f for f in (16, 32, 64, 128, 256, 512, 1024) if freqs[0] <= f <= freqs[-1]]
+tick_rows = [len(freqs) - 1 - abs(freqs - f).argmin() for f in tick_f] # row 0 is the highest frequency
+
 mse_model, mse_identity = [], []
 for i, (inp, target) in enumerate(tqdm(pairs)):
     # convolutions in bf16 on a GPU (half the activation memory); output back to fp32 for the MSE
@@ -66,10 +73,14 @@ for i, (inp, target) in enumerate(tqdm(pairs)):
         inp, out, target = inp[0, 0].cpu(), out[0, 0].cpu(), target[0, 0].cpu()
         fig, axes = plt.subplots(4, 1, figsize=(12, 12), constrained_layout=True)
         for ax, title, img in zip(axes, ["input", "model output", "target"], [inp, out, target]):
-            ax.imshow(img, aspect="auto", vmin=0, vmax=3.3)
+            ax.imshow(img, aspect="auto", extent=extent, vmin=0, vmax=3.3)
             ax.set_title(title)
-        axes[3].imshow(out - target, aspect="auto", cmap="RdBu_r", vmin=-1, vmax=1)
+        axes[3].imshow(out - target, aspect="auto", extent=extent, cmap="RdBu_r", vmin=-1, vmax=1)
         axes[3].set_title(f"output - target (MSE {mse_model[-1]:.4f})")
+        for ax in axes:
+            ax.set_yticks(tick_rows, [str(f) for f in tick_f])
+            ax.set_ylabel("frequency [Hz]")
+        axes[3].set_xlabel("time in frame [s]")
         fig.savefig(f"{args.plot_dir}/frame_{i:04d}.pdf")
         plt.close(fig)
 
