@@ -1,0 +1,44 @@
+# HTCondor: calibration chunks, each a whole chunk in one job (run_chunk.sh): frames, Omicron, sgnax and packing on
+# the execute node; only <run>/chunk_<seed> comes back (a few MB). From ldas-grid, with <run>/logs and the ASD
+# <run>/aligo_O3actual_L1.txt. Chunk <seed> starts at GPS 1400000000 + seed * 1000000, as launch_all.sh.
+#
+#   for s in 0 1; do condor_submit run=$PWD per_class=50 seed=$s ~/sage/eucaif/omicron_calibration/run_chunk.sub; done
+#
+# launch_all.sh runs it as one DAG node per chunk (VARS run, per_class, seed, config, snr).
+
+SAGE        = $ENV(HOME)/sage
+HERE        = $(SAGE)/eucaif/omicron_calibration
+config      = $(config:eucaif/omicron_calibration/sage_v2_calibration.yaml)
+# optimal, or target: the SNRs drawn are Omicron's targets (run_chunk.sh)
+snr         = $(snr:optimal)
+gps_expr    = 1400000000 + $(seed) * 1000000
+gps_start   = $INT(gps_expr)
+
+universe            = vanilla
+executable          = $(HERE)/run_chunk.sh
+arguments           = "$(per_class) $(seed) $(gps_start) $Fnx(config) $(SAGE)/sage_cpu.sif $ENV(HOME)/sgnax.sif $(snr)"
+# conda's activation wants HOME; nothing else is taken from the submit host
+environment         = "HOME=$ENV(HOME)"
+
+initialdir              = $(run)
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(SAGE)/sage, $(HERE)/make_injections.py, $(SAGE)/$(config), aligo_O3actual_L1.txt, \
+                          $(HERE)/run_omicron.py, $(HERE)/omicron_production.ini, $(HERE)/run_sgnax.sh, \
+                          $(HERE)/pack_triggers.py
+transfer_output_files   = chunk_$(seed)
+
+# Omicron's build needs x86-64-v3 (launch_omicron.sh)
+requirements   = (Arch == "X86_64") && (Microarch >= "x86_64-v3")
+output         = logs/chunk_$(seed).out
+error          = logs/chunk_$(seed).err
+log            = logs/chunks.log
+request_cpus   = 1
+# make_injections.py needs about 7 GB for 1024 s frames: 8 GB put chunks on hold at LLO (the test's 4.9 GB peak was
+# HTCondor's sampled reading); 1.7 GB of disk used, and the images are read in place
+request_memory = 16GB
+request_disk   = 4GB
+
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+queue

@@ -85,7 +85,7 @@ def test_written_file(tmp_path):
         assert len(ex) == int(f["n_glitches"][:].sum()) and (ex >= 0).all() and (ex < n).all()
         counts = np.bincount(ex, minlength=n)
         np.testing.assert_array_equal(counts, f["n_glitches"][:].sum(1))
-        assert f.attrs["dataset_version"] == "eucaif v2.3" and "glitches:" in f.attrs["eucaif_v2_config"]
+        assert f.attrs["dataset_version"] == "eucaif v2.4" and "glitches:" in f.attrs["eucaif_v2_config"]
 
 
 def test_nonphysical_off_and_config_errors():
@@ -96,3 +96,22 @@ def test_nonphysical_off_and_config_errors():
     cfg["nonphysical_glitches"].update(probability=1.0, classes=["Koi_Fish"])
     with pytest.raises(ValueError):
         make_generator(cfg, seed=4)
+
+
+def test_calibration_population_is_v2s_plus_sine_gaussian():
+    """The Omicron calibration's population must stay v2's (plus SineGaussian, its reference class, and sets of
+    scattered-light arches, which only fix v2's ScatteredLight's n_harmonics and n_train)."""
+    import yaml
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "eucaif"
+    v2 = yaml.safe_load((root / "v2" / "sage_analytic_glitches.yaml").read_text())
+    calibration = yaml.safe_load((root / "omicron_calibration" / "sage_v2_calibration.yaml").read_text())
+    extra = calibration["classes"].pop("SineGaussian")
+    assert extra["generator"] == "sine_gaussian"
+    single = {k: v for k, v in v2["classes"]["ScatteredLight"].items() if k != "duration"}
+    fixed = ("n_harmonics", "n_train", "partial_train", "duration", "rate")
+    for name in ("ScatteredLightArch", "ScatteredLightH2", "ScatteredLightH3", "ScatteredLightT2", "ScatteredLightT3"):
+        arches = calibration["classes"].pop(name)
+        assert arches["rate"] == 0.0
+        assert {k: v for k, v in arches.items() if k not in fixed} == {k: v for k, v in single.items() if k not in fixed}
+    assert calibration == v2

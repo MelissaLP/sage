@@ -5,6 +5,9 @@
 # glitches uniform in [low, high], each of a class drawn with probability proportional to `weight`.
 # `snr_index: 0` gives a uniform SNR on `snr_range`.
 #
+# v2.4 (tag eucaif-glitch-frames-v2.4): the glitch shapes and the noise of eucaif-dataset-v2.4 (../v2/). Only how
+# many glitches there are and their SNRs differ, on purpose: 5-30 per window, SNR uniform in [5, 100].
+#
 # Set up for 4 s frames: every glitch array (`duration`) is at most 3.6 s, so arches are capped at
 # 3.5 s (ArchEnemy's bank goes to 5.5 s: raise `timeperiod` and `duration` for 8 s frames). For
 # DeepExtractor's 2 s frames, drop ScatteredLight (weight 0).
@@ -23,14 +26,18 @@ glitches_per_segment: [5, 30]   # per stored window (frame + Q padding), per det
 dataset:
   frame_length: 4.0               # s, the window a network is trained and evaluated on
   q_padding: 1.0                  # s stored on each side of the frame (covers Q = 45 down to ~10 Hz)
-  whitening_fduration: 2.0        # s, FIR whitening filter length
-  whitening_highpass: 15.0        # Hz
-  asd: [aLIGOZeroDetHighPower]    # one per detector (sage.data.noise.available_asds)
+  # s, FIR whitening filter length, as eucaif_v2.yaml (2 s until v1.2). The measured O3 curve has narrow lines that a
+  # 2 s filter cannot follow: whitened noise std 1.05 instead of 1, and 1.7 times the power at 12-16 Hz (4 s: 1.00, 1.2)
+  whitening_fduration: 4.0
+  whitening_highpass: 10.0        # Hz (15 Hz until v1.2)
+  # one per detector: the measured O3 curve (LIGO-T2000012), zero below 10 Hz, path relative to this file; an
+  # analytic name also works (sage.data.noise.available_asds; aLIGOZeroDetHighPower until v1.2)
+  asd: [../v2/asd/aligo_O3actual_L1.txt]
   glitch_f_low: 10.0              # Hz, glitch content below is removed before setting its SNR
 
 classes:
 
-  # Blip, Tomte and KoiFish: antiglitch_glitch, ported from the Antiglitch repository (A. Lundgren,
+  # Blip, Tomte, BlipLowFrequency and KoiFish: antiglitch_glitch, ported from the Antiglitch repository (A. Lundgren,
   # https://github.com/andrew-lundgren/antiglitch, MIT; arXiv:2309.06594).
   Blip:             # Antiglitch's model, ranges of its O3 Blip fits; phase 0 or pi
     generator: antiglitch_glitch
@@ -53,6 +60,17 @@ classes:
     snr_range: [5.0, 100.0]
     snr_index: 0.0
     duration: 1.0
+
+  BlipLowFrequency: # Antiglitch's model, ranges of its O3 Blip_Low_Frequency fits; phase 0 or pi (new in v2.4)
+    generator: antiglitch_glitch
+    weight: 1.0
+    f0: [12.0, 48.0]
+    gbw: [0.61, 6.4]
+    log_uniform: [f0, gbw]
+    phases: [0.0, 3.141592653589793]
+    snr_range: [5.0, 100.0]
+    snr_index: 0.0
+    duration: 0.5
 
   KoiFish:          # Antiglitch's model, ranges of its O3 Koi_Fish fits; random phase
     generator: antiglitch_glitch
@@ -95,15 +113,21 @@ classes:
     generator: gaussian_blip
     weight: 1.0
     tau: [0.01, 0.05]
+    f_low: 10.0       # Hz, as glitch_f_low: caps tau at 1 / (pi f_low) = 32 ms, so the cut leaves a blip
     snr_range: [5.0, 100.0]
     snr_index: 0.0
     duration: 1.0
 
-  ScatteredLight:   # ArchEnemy arch, capped at 3.5 s for 4 s frames
+  ScatteredLight:   # ArchEnemy arches, capped at 3.5 s for 4 s frames: harmonics and trains, as v2.4
+                    # (sage/data/noise/ANALYTIC_GLITCHES.md, section 4.6; one arch at 20-80 Hz until v1.2)
     generator: scattered_light_arch
     weight: 0.5
-    fringe_frequency: [20.0, 80.0]
+    fringe_frequency: [12.0, 60.0]           # the fundamental; below ~20 Hz the whitening fades it
     timeperiod: [1.8, 3.5]
+    n_harmonics: [0.4, 0.3, 0.2, 0.1]        # probabilities of 1-4 arches stacked at multiples of the fundamental
+    harmonic_ratio: 0.6                      # strain per extra bounce
+    n_train: [0.71, 0.17, 0.12]              # probabilities of 1-3 arches in a row (ArchEnemy O3b)
+    partial_train: true                      # trains run past the window, one arch centred
     snr_range: [5.0, 100.0]
     snr_index: 0.0
     duration: 3.6

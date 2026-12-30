@@ -13,7 +13,7 @@ First steps with SAGE (Gaussian noise, whitening, Q-transform in ~20 lines): `eu
 
 | File | What it is |
 |---|---|
-| `eucaif/glitch_frames/sage_analytic_glitches_dense.yaml` | **The config**: one detector (L1; list more under `detectors` and `asd` if needed), glitch classes (Blip, Tomte and Koi_Fish with Antiglitch's model, ported from the [Antiglitch repository](https://github.com/andrew-lundgren/antiglitch); sine-Gaussian, ringdown, white-noise burst, Gaussian blip, scattered-light arch), 5-30 glitches per window, SNR range, and the `dataset` block (frame, padding, whitening, ASD) |
+| `eucaif/glitch_frames/sage_analytic_glitches_dense.yaml` | **The config**: one detector (L1; list more under `detectors` and `asd` if needed), glitch classes (Blip, Tomte, Blip_Low_Frequency and Koi_Fish with Antiglitch's model, ported from the [Antiglitch repository](https://github.com/andrew-lundgren/antiglitch); sine-Gaussian, ringdown, white-noise burst, Gaussian blip, scattered-light arches with harmonics and trains), 5-30 glitches per window, SNR range, and the `dataset` block (frame, padding, whitening, ASD) |
 | `eucaif/glitch_frames/make_glitch_dataset.py` | Generates frames and writes them to HDF5 (fixed validation / test sets) |
 | `eucaif/glitch_frames/glitch_frames.py` | `GlitchFramesOnTheFly` (training) and `StoredGlitchFrames` (validation / test): same format |
 | `sage/data/noise/glitch_population.py` | Reads the config, draws and injects the glitches |
@@ -23,11 +23,11 @@ First steps with SAGE (Gaussian noise, whitening, Q-transform in ~20 lines): `eu
 ## The frame and its padding
 
 ```
-generated (8 s):  [ 1 s dropped by whitening | 1 s pad | 4 s frame | 1 s pad | 1 s dropped by whitening ]
+generated (10 s): [ 2 s dropped by whitening | 1 s pad | 4 s frame | 1 s pad | 2 s dropped by whitening ]
 stored    (6 s):                             [ 1 s pad | 4 s frame | 1 s pad ]
 ```
 
-- `FIRWhitening` discards `fduration / 2` (1 s) at each end, so the noise is generated longer.
+- `FIRWhitening` discards `fduration / 2` (2 s) at each end, so the noise is generated longer.
 - The Q-transform is circular (FFT-based): the end of the window leaks into the start over about
   one tile duration, Q' / (2 f) with Q' = Q / sqrt(11): 0.34 s at 20 Hz and 0.7 s at 10 Hz for
   Q = 45. Compute the tiles on the whole stored window and **use only the central 4 s** (loss,
@@ -47,7 +47,7 @@ python3 eucaif/glitch_frames/make_glitch_dataset.py eucaif/glitch_frames/sage_an
     --n-frames 10000 --seed 2 --out test.h5
 ```
 
-About 2 GB each (float32, one detector), ~280 frames/s per CPU process. The script first prints checks on a
+About 2 GB each (float32, one detector), ~85 frames/s on one CPU thread (measured on a Mac). The script first prints checks on a
 small chunk: whitened noise std ~1, glitches per window, SNR range, class counts. Commit the SAGE
 checkout first: the file stores the commit, and warns if there are uncommitted changes.
 
@@ -153,7 +153,17 @@ Each item reproduces a result discussed with Melissa; the expected numbers are w
   window, frames are crowded on purpose (DeepExtractor used 1-30 per 2 s, SNR uniform 1-250; here
   5-100 so quiet glitches are not all buried).
 - Releases: `eucaif-glitch-frames-v1.0` (sine-Gaussian Blip and Tomte, no Koi_Fish);
-  `eucaif-glitch-frames-v1.1` (Antiglitch Blip, Tomte and Koi_Fish); v1.2 (current code; tag
+  `eucaif-glitch-frames-v1.1` (Antiglitch Blip, Tomte and Koi_Fish); v1.2 (tag
   `eucaif-glitch-frames-v1.2`): analytic glitches injected as **strain**, as their sources
   define them, not as whitened shapes (whitened, their power moves to where the detector is most sensitive),
-  and whitening as gwpy >= 4 (after the merge of SAGE `main`). Generate stored sets from a clean checkout of the tag.
+  and whitening as gwpy >= 4 (after the merge of SAGE `main`); `eucaif-glitch-frames-v2.4` (current code): the
+  glitch shapes and noise of `eucaif-dataset-v2.4`, so the number now follows the dataset's (there is no v1.3-v2.3).
+  Generate stored sets from a clean checkout of the tag.
+- What v2.4 changes from v1.2: the measured O3 noise of L1 (LIGO-T2000012, zero below 10 Hz) instead of
+  `aLIGOZeroDetHighPower`; whitening from 10 Hz (was 15 Hz) with a 4 s filter (was 2 s,
+  too short for the narrow lines of the measured curve); the class Blip_Low_Frequency; ScatteredLight with 1-4
+  harmonics (fundamental 12-60 Hz) and trains of 1-3 arches, instead of one arch at 20-80 Hz; GaussianBlip's tau
+  capped at 32 ms. Unchanged: glitches per window, SNR range, frame and padding. The same seed gives different data.
+- Whitening is still approximate at the lowest frequencies: over 48 noise frames, the mean power (1 if exact) is 0.8
+  at 10-12 Hz, 1.2 at 12-16 Hz and within 2 % of 1 above 16 Hz.
+- `snr` is the optimal SNR. The Omicron calibration (`omicron_ratio`) is not part of v2.4 and is not used here.

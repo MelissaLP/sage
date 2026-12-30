@@ -7,7 +7,7 @@ how many per frame (see ``sage.data.noise.GlitchPopulation``), and the ``dataset
 
 Pipeline, per frame and detector
 --------------------------------
-1. Coloured Gaussian noise (``sample_synthetic_noise``, one analytic ASD per detector) over
+1. Coloured Gaussian noise (``sample_synthetic_noise``, one ASD per detector: a name or a text file) over
    ``frame_length + 2 * q_padding + whitening_fduration`` seconds.
 2. Glitches (``GlitchPopulation.inject``) coloured with the same ASD, amplitude set by their optimal
    SNR against it, placed only inside the stored window (never in the edges the whitening drops).
@@ -50,8 +50,23 @@ import numpy as np
 import torch
 import yaml
 
-from sage.data.noise import GlitchPopulation, sample_synthetic_noise
+from sage.data.noise import GlitchPopulation, load_asd_txt, sample_synthetic_noise
 from sage.dsp.whiten import FIRWhitening
+
+
+def load_asds(names: list, config_dir: Path) -> list:
+    """The noise curve of each detector, in the form ``sample_synthetic_noise`` takes.
+
+    A name ending in ``.txt`` is a two-column file (frequency, ASD), relative to the config, and becomes a
+    (freqs, values) pair that is zero below its first frequency. Any other name is an analytic curve, kept as is.
+    """
+    asds = []
+    for name in names:
+        if name.endswith(".txt"):
+            asds.append(load_asd_txt(config_dir / name))
+        else:
+            asds.append(name)
+    return asds
 
 
 class GlitchDatasetGenerator:
@@ -68,6 +83,7 @@ class GlitchDatasetGenerator:
         self.asd_names = list(ds["asd"])
         if len(self.asd_names) != self.D:
             raise ValueError(f"{len(self.asd_names)} ASDs for {self.D} detectors")
+        self.asds = load_asds(self.asd_names, Path(config).resolve().parent)
         self.fs = self.pop.sample_rate
         self.frame_s = float(ds["frame_length"])
         self.qpad_s = float(ds.get("q_padding", 0.5))
@@ -80,7 +96,7 @@ class GlitchDatasetGenerator:
         self.L = int(round(self.stored_s * self.fs))
         self.window_s = self.stored_s + self.fduration
         self.N = int(round(self.window_s * self.fs))
-        asd = sample_synthetic_noise(self.window_s, self.asd_names, detectors=self.D, batch=1,
+        asd = sample_synthetic_noise(self.window_s, self.asds, detectors=self.D, batch=1,
                                      sample_rate=self.fs, seed=0, is_asd=True)[1]
         self.asd = torch.as_tensor(asd, dtype=torch.float64)
         self.whitener = FIRWhitening(sample_rate=self.fs, fduration=self.fduration, highpass=self.highpass,
@@ -96,7 +112,7 @@ class GlitchDatasetGenerator:
 
     def generate(self, n, chunk_seed):
         """``n`` frames: whitened strain and glitches (n, D, L), glitches per frame (n, D), glitch table."""
-        noise = sample_synthetic_noise(self.window_s, self.asd_names, detectors=self.D, batch=n,
+        noise = sample_synthetic_noise(self.window_s, self.asds, detectors=self.D, batch=n,
                                        sample_rate=self.fs, seed=int(chunk_seed), is_asd=True,
                                        device=self.device)[0]
         noise = torch.as_tensor(noise, device=self.device).to(self.dtype).reshape(n, self.D, self.N)

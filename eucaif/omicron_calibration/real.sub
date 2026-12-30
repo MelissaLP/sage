@@ -1,0 +1,4 @@
+# HTCondor: a node of the real-noise calibration DAG without a container (omicron, match: igwn from CVMFS). Everything
+# but the queue statement is in real_common.sub; real_image.sub is the same with an image (frames, sgnax).
+include : $ENV(HOME)/sage/eucaif/omicron_calibration/real_common.sub
+queue

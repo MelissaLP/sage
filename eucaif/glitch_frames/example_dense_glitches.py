@@ -27,7 +27,7 @@ from sage.data.noise import GlitchPopulation
 from sage.dsp.qtransform import QTransform
 
 # reference palette, categorical slots in fixed order; ink and surface tokens
-SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
+SLOTS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948", "#7a7a76"]
 INK, INK2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 

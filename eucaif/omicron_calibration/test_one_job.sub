@@ -1,0 +1,25 @@
+# HTCondor: whether one job can run a chunk's three stages on the IGWN pool at CIT (test_one_job.sh), with both images
+# transferred from OSDF as files, which also times their transfer (test_one_job.log). From ldas-osg, in any folder:
+#
+#   condor_submit ~/sage/eucaif/omicron_calibration/test_one_job.sub
+HERE = $ENV(HOME)/sage/eucaif/omicron_calibration
+CONTAINERS = osdf:///igwn/cit/staging/melissa.lopez/containers
+
+universe   = vanilla
+executable = $(HERE)/test_one_job.sh
+# OSDF staging is read with a token, which HTCondor gets for the job (as test_osg.sub)
+use_oauth_services = scitokens
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(CONTAINERS)/sgnax.sif, $(CONTAINERS)/sage_cpu_v2.sif
+MY.DESIRED_Sites = "LIGO-CIT"
+requirements = (Arch == "X86_64") && (Microarch >= "x86_64-v3")
+output         = test_one_job.out
+error          = test_one_job.err
+log            = test_one_job.log
+request_cpus   = 1
+request_memory = 4GB
+request_disk   = 6GB
+accounting_group      = ligo.dev.o4.detchar.transient.omicron
+accounting_group_user = melissa.lopez
+queue
