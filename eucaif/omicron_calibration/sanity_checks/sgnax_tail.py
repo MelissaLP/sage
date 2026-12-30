@@ -77,7 +77,8 @@ def print_set(name: str, pairs: pd.DataFrame) -> None:
     extreme = pd.concat([ordered.head(NUM_EXTREME), ordered.tail(NUM_EXTREME)])
     columns = ["gps", "cls", "optimal_snr", "snr_omicron", "snr_sgnax", "ratio", "trigger_frequency_omicron",
                "trigger_frequency_sgnax", "far"]
-    print("\n" + extreme[columns].round(2).to_string(index=False))
+    # the GPS time in full: pandas would round it to seven digits
+    print("\n" + extreme[columns].round(2).to_string(index=False, formatters={"gps": "{:.2f}".format}))
 
 
 def main() -> None:
