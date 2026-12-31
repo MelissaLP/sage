@@ -76,12 +76,21 @@ for i, (inp, target) in enumerate(tqdm(pairs)):
 
     if i < args.n_plots: # input, output, target and error, as in the notebook
         inp, out, target = inp[0, 0].cpu(), out[0, 0].cpu(), target[0, 0].cpu()
+
         fig, axes = plt.subplots(4, 1, figsize=(12, 12), constrained_layout=True)
         for ax, title, img in zip(axes, ["input", "model output", "target"], [inp, out, target]):
-            ax.imshow(img, aspect="auto", extent=extent, vmin=0, vmax=3.3)
+            im = ax.imshow(img, aspect="auto", extent=extent, vmin=0, vmax=3.3)
             ax.set_title(title)
-        axes[3].imshow(out - target, aspect="auto", extent=extent, cmap="RdBu_r", vmin=-1, vmax=1)
+            cbar = fig.colorbar(im, ax=ax, pad=0.01, extend="max", ticks=[0, 0.5, 1, 1.5, 2, 2.5, 3])
+            cbar.set_label("log(1 + E)", fontsize=11)
+            cbar.ax.tick_params(labelsize=10)
+
+        im = axes[3].imshow(out - target, aspect="auto", extent=extent, cmap="RdBu_r", vmin=-1, vmax=1)
         axes[3].set_title(f"output - target (MSE {mse_model[-1]:.4f})")
+        # extend="both": values beyond +/-1 are shown in the end colours
+        cbar = fig.colorbar(im, ax=axes[3], pad=0.01, extend="both", ticks=[-1, -0.5, 0, 0.5, 1])
+        cbar.set_label("difference in log(1 + E)", fontsize=11)
+        cbar.ax.tick_params(labelsize=10)
         for ax in axes:
             ax.set_yticks(tick_rows, [str(f) for f in tick_f])
             ax.set_ylabel("frequency [Hz]")
