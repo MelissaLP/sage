@@ -28,7 +28,7 @@ request_disk   = 20 GB
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT_OR_EVICT
-transfer_input_files    = $(repo)/sage, $(repo)/eucaif, train.py, model.py, make_qtransform_images.py, models
+transfer_input_files    = $(repo)/sage, $(repo)/eucaif, train.py, model.py, models
 transfer_output_files   = models
 initialdir              = $(repo)/autoencoder_experimentation
 

@@ -16,7 +16,7 @@ from tqdm import tqdm
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")) # the SAGE repo root
 from eucaif.glitch_frames.glitch_frames import GlitchFramesOnTheFly, StoredGlitchFrames
-from make_qtransform_images import QTransformImager
+from sage.dsp.qtransform import QTransform
 from model import QTransformPairs, UNet
 
 p = argparse.ArgumentParser()
@@ -30,7 +30,11 @@ args = p.parse_args()
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 train = GlitchFramesOnTheFly(args.config, batch_size=args.batch_size, batches_per_epoch=1000, seed=0, device=device)
-qt = QTransformImager.from_frames(train).qt.to(device)
+
+# Q-transform pair computation (central 4s)
+fs = round(1 / float(train.t[1] - train.t[0])) # sample rate (4096 Hz)
+qt = QTransform(fs, len(train.t), qrange=(45, 45), frange=(10, 1900), logf=True, fbin=256, tbin=896,
+                outseg=(train.frame_slice[0] / fs, train.frame_slice[1] / fs)).to(device)
 train_pairs = QTransformPairs(DataLoader(train, batch_size=None, num_workers=0), qt, device)
 val_pairs = QTransformPairs(DataLoader(StoredGlitchFrames(args.val), batch_size=args.batch_size, num_workers=4), qt, device)
 

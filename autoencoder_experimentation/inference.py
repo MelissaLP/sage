@@ -33,7 +33,7 @@ from tqdm import tqdm
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from model import QTransformPairs, UNet, load_model
 from eucaif.glitch_frames.glitch_frames import StoredGlitchFrames
-from make_qtransform_images import QTransformImager
+from sage.dsp.qtransform import QTransform
 
 p = argparse.ArgumentParser()
 p.add_argument("checkpoint")
@@ -48,8 +48,13 @@ features = torch.load(args.checkpoint, map_location="cpu")["features"]
 model, ckpt = load_model(args.checkpoint, UNet(in_channels=1, out_channels=1, features=features), device)
 
 frames = StoredGlitchFrames(args.h5)
-qt = QTransformImager.from_frames(frames).qt.to(device)
+
+# Computing the q transform for the central 4 seconds of the data
+fs = round(1 / float(frames.t[1] - frames.t[0])) # sample rate (4096 Hz)
+qt = QTransform(fs, len(frames.t), qrange=(45, 45), frange=(10, 1900), logf=True, fbin=256, tbin=896,
+                outseg=(frames.frame_slice[0] / fs, frames.frame_slice[1] / fs)).to(device)
 pairs = QTransformPairs(DataLoader(Subset(frames, range(min(args.n_frames, len(frames)))), batch_size=1, num_workers=4), qt, device)
+
 os.makedirs(args.plot_dir, exist_ok=True)
 
 freqs = qt.frequencies.cpu().numpy()
