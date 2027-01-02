@@ -3,10 +3,13 @@
 # Read by sage.data.noise.GlitchPopulation; same class format as sage_analytic_glitches.yaml, but
 # `glitches_per_segment` replaces the rates: every segment of every detector gets a number of
 # glitches uniform in [low, high], each of a class drawn with probability proportional to `weight`.
-# `snr_index: 0` gives a uniform SNR on `snr_range`.
+# `snr_index: 0` gives a uniform SNR on `snr_range`, `snr_index: 1` a log-uniform one.
 #
 # v2.4 (tag eucaif-glitch-frames-v2.4): the glitch shapes and the noise of eucaif-dataset-v2.4 (../v2/). Only how
-# many glitches there are and their SNRs differ, on purpose: 5-30 per window, SNR uniform in [5, 100].
+# many glitches there are and their SNRs differ, on purpose: 5-30 per window, SNR in [5, 100].
+#
+# Since 2 Jan 2027, after the tag: SNR log-uniform, p(snr) = 1 / (snr ln(100 / 5)), instead of uniform. 23 % of the
+# glitches are then below SNR 10 instead of 5 %. Sets made from the tag have the uniform one.
 #
 # Set up for 4 s frames: every glitch array (`duration`) is at most 3.6 s, so arches are capped at
 # 3.5 s (ArchEnemy's bank goes to 5.5 s: raise `timeperiod` and `duration` for 8 s frames). For
@@ -47,7 +50,7 @@ classes:
     log_uniform: [f0, gbw]
     phases: [0.0, 3.141592653589793]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 0.5
 
   Tomte:            # Antiglitch's model, ranges of its O3 Tomte fits; phase pi
@@ -58,7 +61,7 @@ classes:
     log_uniform: [f0, gbw]
     phases: [3.141592653589793]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 1.0
 
   BlipLowFrequency: # Antiglitch's model, ranges of its O3 Blip_Low_Frequency fits; phase 0 or pi (new in v2.4)
@@ -69,7 +72,7 @@ classes:
     log_uniform: [f0, gbw]
     phases: [0.0, 3.141592653589793]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 0.5
 
   KoiFish:          # Antiglitch's model, ranges of its O3 Koi_Fish fits; random phase
@@ -79,7 +82,7 @@ classes:
     gbw: [0.31, 7.5]
     log_uniform: [f0, gbw]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 0.5
 
   SineGaussian:     # McGAN's sine-Gaussian, random phase
@@ -88,7 +91,7 @@ classes:
     f0: [70.0, 250.0]
     q: [3.0, 20.0]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 1.0
 
   Ringdown:         # McGAN's ringdown, starts at the injection time
@@ -97,7 +100,7 @@ classes:
     f0: [70.0, 250.0]
     q: [9.0, 20.0]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 1.0
 
   WhiteNoiseBurst:  # McGAN's band-passed white noise burst
@@ -106,7 +109,7 @@ classes:
     tau: [1.0e-4, 1.0e-2]
     band: [70.0, 250.0]
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 1.0
 
   GaussianBlip:     # McGAN's Gaussian pulse
@@ -115,7 +118,7 @@ classes:
     tau: [0.01, 0.05]
     f_low: 10.0       # Hz, as glitch_f_low: caps tau at 1 / (pi f_low) = 32 ms, so the cut leaves a blip
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 1.0
 
   ScatteredLight:   # ArchEnemy arches, capped at 3.5 s for 4 s frames: harmonics and trains, as v2.4
@@ -129,5 +132,5 @@ classes:
     n_train: [0.71, 0.17, 0.12]              # probabilities of 1-3 arches in a row (ArchEnemy O3b)
     partial_train: true                      # trains run past the window, one arch centred
     snr_range: [5.0, 100.0]
-    snr_index: 0.0
+    snr_index: 1.0
     duration: 3.6

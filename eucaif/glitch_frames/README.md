@@ -156,7 +156,7 @@ Each item reproduces a result discussed with Melissa; the expected numbers are w
   `eucaif-glitch-frames-v1.1` (Antiglitch Blip, Tomte and Koi_Fish); v1.2 (tag
   `eucaif-glitch-frames-v1.2`): analytic glitches injected as **strain**, as their sources
   define them, not as whitened shapes (whitened, their power moves to where the detector is most sensitive),
-  and whitening as gwpy >= 4 (after the merge of SAGE `main`); `eucaif-glitch-frames-v2.4` (current code): the
+  and whitening as gwpy >= 4 (after the merge of SAGE `main`); `eucaif-glitch-frames-v2.4`: the
   glitch shapes and noise of `eucaif-dataset-v2.4`, so the number now follows the dataset's (there is no v1.3-v2.3).
   Generate stored sets from a clean checkout of the tag.
 - What v2.4 changes from v1.2: the measured O3 noise of L1 (LIGO-T2000012, zero below 10 Hz) instead of
@@ -166,4 +166,6 @@ Each item reproduces a result discussed with Melissa; the expected numbers are w
   capped at 32 ms. Unchanged: glitches per window, SNR range, frame and padding. The same seed gives different data.
 - Whitening is still approximate at the lowest frequencies: over 48 noise frames, the mean power (1 if exact) is 0.8
   at 10-12 Hz, 1.2 at 12-16 Hz and within 2 % of 1 above 16 Hz.
+- After the tag `eucaif-glitch-frames-v2.4` (2 Jan 2027, no tag of its own yet): SNR log-uniform in 5-100 instead of
+  uniform (`snr_index: 1`), for more quiet glitches: 23 % below SNR 10 instead of 5 %. The same seed gives other SNRs.
 - `snr` is the optimal SNR. The Omicron calibration (`omicron_ratio`) is not part of v2.4 and is not used here.
