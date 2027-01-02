@@ -6,7 +6,16 @@ Approach 1: a U-Net based with the general structure based on DeepExtractor to r
 Input: log1p(E_in): median normalized Q-transform tile energies of x (background + glitches) [B, 1, 256, 896]
 Output: log1p(E_out): median normalized Q-transform tile energies with just the background (x - glitches) [B, 1, 256, 896]
 
+Approach 2: the same U-Net on the complex Q-tiles of the full 6 s window (closer to DeepExtractor)
+
+Input: (real, imag) of the tiles of x, each row divided by a fixed scale [B, 2, 229 + pad, T]
+Output: (real, imag) for the background (x - glitches).
+        qt.inverse turns it back into the background strain n_hat(t),
+        and the extracted glitch is g_hat(t) = h(t) - n_hat(t).
+
 """
+
+import math
 
 import torch
 import torch.nn.functional as F
@@ -92,7 +101,9 @@ def tile_energy(qt, x):
     return spec.transpose(-1, -2).flip(-2).unsqueeze(1) # (B, 1, 256, 896) (batch, detector, height (hz), width (sec))
 
 class QTransformPairs:
-    """Wraps a DataLoader of raw frames and yields the log energies (log1p E_in, log1p E_bg) batches on `device`.
+    """Approach 1: Q-transform of the full window.
+
+    Wraps a DataLoader of raw frames and yields the log energies (log1p E_in, log1p E_bg) batches on `device`.
 
     Re-iterable: every `for ... in pairs` starts a fresh pass over the loader.
     """
@@ -111,6 +122,77 @@ class QTransformPairs:
                 inp = torch.log1p(tile_energy(self.qt, x))
                 target = torch.log1p(tile_energy(self.qt, x - g))   # subtract in the time domain
             yield inp, target
+
+class QTiles:
+    """Approach 2: complex Q-tiles of the full window <-> (real, imag) channels for the U-Net.
+
+    tiles(x):       whitened strain (B, 1, L) -> complex tiles (B, 229, 4096). Linear, and invertible with inverse().
+    to_channels(Z): complex tiles (B, 229, Time) -> scaled (real, imag) channels (B, 2, 229 + pad, Time)
+    to_complex(X):  the reverse of to_channels, dropping the padded rows
+    """
+
+    def __init__(self, qt, n_poolings, Q=45.0, row_scale=None):
+        self.qt, self.Q, self.row_scale = qt, Q, row_scale
+        self.n_rows = len(qt.tile_frequencies(Q)) # 229 frequency rows
+
+        # The U-Net max-pools n_poolings times (one per entry of features), halving the height each time,
+        # so the height must divide by 2^n_poolings. Zero rows are added above the highest frequency
+        multiple = 2 ** n_poolings
+        self.pad = math.ceil(self.n_rows / multiple) * multiple - self.n_rows
+
+    def tiles(self, x):
+        return self.qt.tiles(x[:, 0], self.Q)
+
+    def inverse(self, Z):
+        """Complex tiles (B, 229, 4096) -> strain (B, L)."""
+        return self.qt.inverse(Z, self.Q)
+
+    def in_band(self, x):
+        """The part of x the tiles can represent (~10-1940 Hz): (B, 1, L) -> (B, L).
+        Used so that true signals and model outputs are compared over the same band."""
+        return self.inverse(self.tiles(x))
+
+    def fit_row_scale(self, frames, device, n_batches=10):
+        """One scale per row: the median tile amplitude |Z| of the input tiles, used for inputs AND targets.
+        Median over time for each frame and row, then the median of that over the frames of n_batches batches."""
+        with torch.no_grad():
+            per_frame = [self.tiles(batch["x"].to(device).float()).abs().median(-1).values # (B, freqs)
+                         for _, batch in zip(range(n_batches), frames)]
+        self.row_scale = torch.cat(per_frame).median(0).values[:, None] # (freqs, q)
+        return self.row_scale
+
+    def to_channels(self, Z):
+        Z = Z / self.row_scale
+        return F.pad(torch.stack([Z.real, Z.imag], dim=1), (0, 0, 0, self.pad))
+
+    def to_complex(self, X):
+        X = X[:, :, :self.n_rows].float()
+        return torch.complex(X[:, 0], X[:, 1]) * self.row_scale
+
+class TilePairs:
+    """Similar to QTransformPairs, yields (input, target) tile channels of x and of the background x - glitch.
+
+    The tiles are cropped in time to `crop` columns (1024 = 1.5 s): a random crop for training,
+    the central one for validation. The U-Net is fully convolutional, so it runs on the full grid afterwards.
+    """
+
+    def __init__(self, loader, qtiles, device, crop=1024, random_crop=True):
+        self.loader, self.qtiles, self.device = loader, qtiles, device
+        self.crop, self.random_crop = crop, random_crop
+
+    def __len__(self):
+        return len(self.loader)
+
+    def __iter__(self):
+        for batch in self.loader:
+            x = batch["x"].to(self.device).float()
+            g = batch["glitch"].to(self.device).float()
+            with torch.no_grad():
+                inp = self.qtiles.to_channels(self.qtiles.tiles(x))
+                target = self.qtiles.to_channels(self.qtiles.tiles(x - g)) # tiles are linear: tiles(x) - tiles(g)
+            n = inp.shape[-1] - self.crop
+            start = int(torch.randint(n + 1, ())) if self.random_crop else n // 2
+            yield inp[..., start:start + self.crop], target[..., start:start + self.crop]
 
 def load_model(path, model, device="cpu"):
     """Loading the model from a checkpoint in case the training is interrupted."""
