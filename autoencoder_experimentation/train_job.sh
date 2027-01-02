@@ -5,7 +5,11 @@
 # Arguments are passed on to train.py (e.g. --approach 2 --batch-size 32 --epochs 50).
 set -e
 
-nvidia-smi # shows the GPU in the .out log; fails the job early if there is none
+# Show the GPU in the .out log. Some nodes don't pass the nvidia-smi program into the container,
+# so it is only informational ("|| true"); the real check is whether PyTorch can use a GPU.
+nvidia-smi || true
+# fails the job early if there is no usable GPU (otherwise train.py would silently run on the CPU)
+python -c "import torch; assert torch.cuda.is_available(), 'no usable GPU'; print('GPU:', torch.cuda.get_device_name())"
 
 CONFIG=eucaif/glitch_frames/sage_analytic_glitches_dense.yaml
 mkdir -p datasets models
