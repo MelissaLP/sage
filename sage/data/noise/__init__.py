@@ -48,6 +48,7 @@ from .analytic_glitches import (
     sine_gaussian,
     white_noise_burst,
     antiglitch_glitch,
+    fast_scattering,
     scattered_light_arch,
 )
 from .gengli_glitches import gengli_glitch
@@ -85,6 +86,7 @@ __all__ = [
     "sine_gaussian",
     "white_noise_burst",
     "antiglitch_glitch",
+    "fast_scattering",
     "scattered_light_arch",
     "gengli_glitch",
     "GlitchPopulation",

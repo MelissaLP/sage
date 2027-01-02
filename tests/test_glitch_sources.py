@@ -26,6 +26,7 @@ from sage.data.noise.analytic_glitches import (
     antiglitch_glitch,
     gaussian_blip,
     ringdown,
+    fast_scattering,
     scattered_light_arch,
     sine_gaussian,
     white_noise_burst,
@@ -130,7 +131,7 @@ def test_shapes_peak_and_reproducible(kind):
     b = analytic_glitch(kind, 5, 2048.0, duration=2.0, generator=torch.Generator().manual_seed(3), **kw)
     assert a.shape == (5, 4096) and a.dtype == torch.float32
     torch.testing.assert_close(a, b)
-    if kind != "scattered_light_arch":                                    # unit amplitude, not peak 1
+    if kind not in ("scattered_light_arch", "fast_scattering"):           # unit amplitude, not peak 1
         torch.testing.assert_close(a.abs().amax(-1), torch.ones(5))
 
 
@@ -588,3 +589,39 @@ def test_scattered_light_partial_train_keeps_the_single_arch():
     one = scattered_light_arch(5, 1024, generator=torch.Generator().manual_seed(4), **kw)
     partial = scattered_light_arch(5, 1024, partial_train=True, generator=torch.Generator().manual_seed(4), **kw)
     assert torch.allclose(one, partial)
+
+
+def test_fast_scattering_without_microseism_is_a_train_of_arches():
+    """r = 0 is scattered_light_arch's train with T = 1 / (2 f_m)."""
+    kw = dict(duration=3.0, fringe_frequency=40.0, dtype=torch.float64, return_params=True)
+    train, params = scattered_light_arch(1, 2048, timeperiod=0.25, n_train=8,
+                                         generator=torch.Generator().manual_seed(0), **kw)
+    fast = fast_scattering(1, 2048, motion_frequency=2.0, microseism_ratio=0.0, n_arches=8,
+                           phi=float(params["phi"][0]), **kw)[0]
+    torch.testing.assert_close(fast, train)
+
+
+def test_fast_scattering_microseism_halves_the_arch_rate():
+    """The fringe frequency repeats at 2 f_m with r = 0, and at f_m with r = 2 and the microseism at its fastest."""
+    fs, f_m = 4096, 2.0
+    seconds = np.arange(int(2.0 * fs)) / fs
+
+    def main_rate(ratio):
+        fringe = np.abs(np.cos(2 * np.pi * f_m * seconds) + ratio)
+        power = np.abs(np.fft.rfft(fringe - fringe.mean()))
+        return np.fft.rfftfreq(len(seconds), 1 / fs)[power.argmax()]
+
+    assert main_rate(0.0) == 2 * f_m and main_rate(2.0) == f_m
+
+
+def test_fast_scattering_stays_below_its_fringe_frequency_and_checks_fit():
+    """The power is below f_f = A_1 + A_2 for every ratio, and a train longer than the array is refused."""
+    fs, f_f = 2048, 40.0
+    h, params = fast_scattering(50, fs, duration=3.0, fringe_frequency=f_f, n_arches=8, dtype=torch.float64,
+                                generator=torch.Generator().manual_seed(1), return_params=True)
+    power = torch.fft.rfft(h).abs() ** 2
+    above = torch.fft.rfftfreq(h.shape[-1], 1 / fs) > 1.3 * f_f
+    assert (power[:, above].sum(-1) / power.sum(-1)).max() < 0.02
+    assert params["microseism_ratio"].min() >= 0 and params["microseism_ratio"].max() <= 2
+    with pytest.raises(ValueError, match="fit"):
+        fast_scattering(1, fs, duration=1.0, n_arches=8)

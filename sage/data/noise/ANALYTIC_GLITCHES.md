@@ -49,7 +49,7 @@ $r < 1$ (`eucaif/omicron_calibration/README.md`). For the 3874 glitches Antiglit
 (both above 12) is 0.78 for Blip, 0.85 for Blip_Low_Frequency, 0.86 for Koi_Fish and 0.92 for Tomte, close to the $r$
 measured with Omicron on SAGE's glitches (`eucaif/omicron_calibration/README.md`).
 
-## 4. Scattered-light arches (ArchEnemy)
+## 4. Scattered light: slow (ArchEnemy) and fast (Soni et al.)
 
 ### 4.1 The physics of one arch
 
@@ -323,6 +323,44 @@ measured in a different parametrisation. The alternative, matching ArchEnemy's v
 harmonic 2 hides a visible 30 Hz fundamental). The test of both is real data: the same statistics measured on O3
 Q-scans with SAGE's injections, or on gengli's samples against Gravity Spy's.
 
+### 4.7 Fast scattering: two motions (Soni et al.)
+
+Fast scattering is the same physics as Section 4.1 with a faster surface: its arches last about 0.2 s instead of
+seconds. It was 27 % of Livingston's glitches in O3. `fast_scattering` is the model of Soni et al. [6] (their Section 4).
+
+**The model.** The surface has two motions at once: a fast one, $v_1(t)$, at $f_m = 2$ Hz, from human activity near the
+site, and the slow microseism, $v_2(t)$, at $f_s = 0.15$ Hz, from the ocean. Their Eq. 5 takes the phase noise of the sum
+$a_1 v_1(t) + a_2 v_2(t)$, where $a_1$ and $a_2$ set the size of each motion. As in Section 4.1, the frequency of the glitch
+is twice the surface's speed over the wavelength. With sinusoidal motions it is
+
+$$f(t) = |F(t)|, \qquad F(t) = \frac{2}{\lambda}\left[a_1 v_1(t) + a_2 v_2(t)\right]
+= A_1\cos(2\pi f_m t) + A_2\cos(2\pi f_s t + \chi) ,$$
+
+with $A_1$ and $A_2$ the peak fringe frequencies of the two motions, in Hz, and $\chi$ the microseism's phase. The phase is
+$2\pi$ times the integral of $F$, so the glitch is
+
+$$h(t) = A\sin\left(\frac{A_1}{f_m}\sin(2\pi f_m t) + \frac{A_2}{f_s}\sin(2\pi f_s t + \chi) + \phi\right) .$$
+
+**The two types.** Let $r = A_2/A_1$, the inverse of the paper's $a_1/a_2$. During one cycle of the fast motion the
+microseism hardly changes, so $F$ goes from $A_1 + A_2$ to $-A_1 + A_2$ (for $\cos(2\pi f_s t + \chi) = 1$), and the two arches of a cycle
+have heights $A_1(1 + r)$ and $A_1|1 - r|$.
+
+- **4 Hz:** for a small $r$ the two arches are nearly equal, and one comes every $1/(2f_m) = 0.25$ s. The paper's example has $r = 1/2$.
+- **2 Hz:** as $r$ grows the second arch falls to frequencies where the detector is not sensitive, and for $r \ge 1$ it is
+  gone: one arch every $1/f_m = 0.5$ s. The paper's example has $r = 2$. The change from one type to the other is gradual.
+
+After O3 the fast motion was at 1.6 Hz, which gives the 3.3 Hz type (`motion_frequency`). With $r = 0$ the model is
+`scattered_light_arch`'s train of arches with $T = 1/(2f_m)$.
+
+**What is ours.** The paper models a continuous noise and gives no distribution of parameters. Four things are our choices:
+the parameter drawn is $f_f = A_1 + A_2$, the highest frequency the two motions reach together; $r$ is uniform in 0–2,
+which covers the paper's two examples; $\chi$ is uniform; and a glitch is a train of `n_arches` half cycles, tapered at its ends.
+
+**Against real glitches.** Around the confident Fast_Scattering glitches of two 4096 s files of L1, the 20–60 Hz energy repeats
+every 0.23 s on 21 November 2019 (162 glitches) and every 0.50 s on 21 February 2020 (336), the paper's examples of a 4 Hz
+and a 2 Hz day. Half of the glitches have 2 to 4 arches above 6 times the median energy. Their middle arch is often the
+tallest, which a constant $A_1$ does not reproduce.
+
 ## 5. Not analytic
 
 gengli's GAN blips are in `gengli_glitches.py`; DeepExtractor's reconstructions of real glitches are in
@@ -342,3 +380,6 @@ gengli's GAN blips are in `gengli_glitches.py`; DeepExtractor's reconstructions 
    doi:10.5281/zenodo.5649212 (CC BY 4.0).
 5. R. Udall and D. Davis, "Bayesian modeling of scattered light in the LIGO interferometers", Appl. Phys. Lett. 122,
    094103 (2023), doi:10.1063/5.0136896, arXiv:2211.15867.
+6. S. Soni, J. Glanzer, A. Effler, V. Frolov, G. González, A. Pele and R. Schofield, "Modeling and reduction of high
+   frequency scatter noise at LIGO Livingston", Class. Quantum Grav. 41, 135015 (2024), doi:10.1088/1361-6382/ad494a,
+   arXiv:2311.05730.

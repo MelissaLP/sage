@@ -3,7 +3,7 @@
 
 """
 Filename        : analytic_glitches.py
-Description     : Every analytic glitch shape in torch: McGAN's bursts, Antiglitch and ArchEnemy's scattered-light arch.
+Description     : Every analytic glitch shape in torch: McGAN's bursts, Antiglitch and scattered light, slow and fast.
 
 GitHub Repository: NULL
 
@@ -108,8 +108,10 @@ Documentation:
     The shape is built in the frequency domain, so it wraps around the array: a narrow bump
     (large gbw) at low f0 rings for long, so give it a long enough ``duration``.
 
-    3. Scattered-light arches (``scattered_light_arch``)
-    ----------------------------------------------------
+    3. Scattered light: slow (``scattered_light_arch``) and fast (``fast_scattering``)
+    ----------------------------------------------------------------------------------
+
+    Slow scattering, ``scattered_light_arch``.
 
     Model: A. E. Tolley et al., "ArchEnemy: Removing scattered-light glitches from
     gravitational wave data", Class. Quantum Grav. 40, 165005 (2023), doi:10.1088/1361-6382/ace22f,
@@ -140,6 +142,21 @@ Documentation:
     Differences from ArchEnemy's code: batched, any sample rate, one random phase per arch,
     and the arch placed at ``t0`` inside an array of ``duration`` seconds (ArchEnemy's padding
     step does not run as written). Unit amplitude, not peak-normalised: the SNR sets it.
+
+    Fast scattering, ``fast_scattering``.
+
+    Model: S. Soni et al., "Modeling and reduction of high frequency scatter noise at LIGO Livingston",
+    Class. Quantum Grav. 41, 135015 (2024), doi:10.1088/1361-6382/ad494a, arXiv:2311.05730, Section 4 (their
+    Eq. 5). The scattering surface has two motions: a fast one at f_m = 2 Hz
+    (human activity, amplified by a baffle's resonance) and the slow microseism at f_s = 0.15 Hz. The fringe
+    frequency is the sum of the two velocities, in Hz,
+
+        F(t) = A_1 cos(2 pi f_m t) + A_2 cos(2 pi f_s t + chi),    f(t) = |F(t)|,
+
+    and the glitch is h(t) = sin(2 pi int F dt + phi). With r = A_2 / A_1 small, f(t) has two equal arches per
+    cycle: 4 Hz fast scattering. As r grows one arch rises and the other falls, and past r = 1 (if the microseism
+    is at its fastest) only one is left: 2 Hz fast scattering. Ours, not theirs: f_f = A_1 + A_2 is the parameter
+    drawn, chi is uniform, and the train has a finite number of arches with tapered ends.
 """
 
 import math
@@ -444,6 +461,85 @@ def scattered_light_arch(n: int, sample_rate: float, duration: float = None,
     return h
 
 
+def fast_scattering(n: int, sample_rate: float, duration: float = None, fringe_frequency=(20.0, 60.0),
+                    motion_frequency=2.0, microseism_ratio=(0.0, 2.0), microseism_frequency: float = 0.15,
+                    n_arches=8, t0=None, taper_alpha: float = 0.2, phi=(0.0, 2 * math.pi),
+                    generator: torch.Generator = None, dtype=torch.float32, device=None,
+                    return_params: bool = False):
+    """``n`` fast-scattering glitches, shape (n, duration * sample_rate): trains of short arches from a surface
+    with two motions (Soni et al. 2024, arXiv:2311.05730, Section 4; see the module docstring).
+
+    Parameters
+    ----------
+    n : int
+        Number of glitches.
+    sample_rate : float
+        In Hz.
+    duration : float, optional
+        Length of the output, in seconds. Default: the longest train.
+    fringe_frequency : (low, high) or float
+        The highest fringe frequency f_f = A_1 + A_2 the two motions can reach together, in Hz.
+    motion_frequency : (low, high) or float
+        Frequency f_m of the fast motion, in Hz: 2 Hz in O3, 1.6 Hz in the data after it.
+    microseism_ratio : (low, high) or float
+        r = A_2 / A_1, the slow motion's velocity over the fast one's. Below about 1/2 the arches are nearly
+        equal and repeat at 2 f_m; near 2 one arch per cycle is left, and they repeat at f_m.
+    microseism_frequency : float
+        Frequency f_s of the slow motion, in Hz.
+    n_arches : int or list of float
+        Length of the train in half periods of the fast motion, 1 / (2 f_m) each: a fixed number, or
+        probabilities [P(1), P(2), ...] to draw it per glitch. With a large r, every second arch is low.
+    t0 : (low, high) or float, optional
+        Centre of each train, in seconds from the start. Default: ``duration / 2``.
+    taper_alpha : float
+        Tukey taper of the train's ends, as a fraction of one arch. 0 for none.
+    phi : (low, high) or float
+        Phase of the scattered light, in rad.
+    generator : torch.Generator, optional
+        For reproducible draws.
+    return_params : bool
+        Also return the drawn ``fringe_frequency``, ``motion_frequency``, ``microseism_ratio``,
+        ``microseism_phase``, ``n_arches``, ``t0`` and ``phi``.
+    """
+    work = torch.float64
+    arches = _count(n_arches, n, generator)
+    if duration is None:
+        slowest = motion_frequency if isinstance(motion_frequency, (int, float)) else float(min(motion_frequency))
+        duration = int(arches.max()) / (2 * slowest)
+    t0 = duration / 2 if t0 is None else t0
+    f_f, f_m, ratio = (_uniform(b, n, generator, work) for b in (fringe_frequency, motion_frequency, microseism_ratio))
+    t0, phi = (_uniform(b, n, generator, work) for b in (t0, phi))
+    # the microseism's phase is not known: it decides how fast the surface drifts during the train
+    slow_phase = _uniform((0.0, 2 * math.pi), n, generator, work)
+    n_out = int(round(duration * sample_rate))
+    half_period = 1 / (2 * f_m)
+    span = arches.to(work) * half_period
+    n_train = torch.ceil(span * sample_rate).long()
+    start = torch.round((t0 - span / 2) * sample_rate).long()
+    if (start < 0).any() or (start + n_train > n_out).any():
+        raise ValueError(f"Trains (up to {float(span.max()):.2f} s) don't fit in {n_out / sample_rate} s around t0; "
+                         "increase duration or lower n_arches")
+    k = torch.arange(n_out).unsqueeze(0) - start.unsqueeze(-1)
+    inside = (k >= 0) & (k < n_train.unsqueeze(-1))
+    # t = 0 at the top of the first arch, so that the train starts and ends where the fast motion turns around
+    t = k.to(work) / sample_rate - half_period.unsqueeze(-1) / 2
+    fast = f_f / (1 + ratio)                        # A_1, Hz
+    slow = f_f * ratio / (1 + ratio)                # A_2, Hz
+    # the phase is 2 pi times the integral of the fringe frequency A_1 cos(2 pi f_m t) + A_2 cos(2 pi f_s t + slow_phase)
+    phase = (fast / f_m).unsqueeze(-1) * torch.sin(2 * math.pi * f_m.unsqueeze(-1) * t)
+    phase = phase + (slow / microseism_frequency).unsqueeze(-1) * torch.sin(
+        2 * math.pi * microseism_frequency * t + slow_phase.unsqueeze(-1))
+    h = torch.sin(phase + phi.unsqueeze(-1))
+    if taper_alpha > 0:
+        h = h * _tukey(k, n_train.unsqueeze(-1), (taper_alpha / arches.to(work)).unsqueeze(-1), work)
+    h = torch.where(inside, h, torch.zeros_like(h)).to(dtype=dtype, device=device)
+    if return_params:
+        params = dict(fringe_frequency=f_f, motion_frequency=f_m, microseism_ratio=ratio, microseism_phase=slow_phase,
+                      n_arches=arches, t0=t0, phi=phi)
+        return h, {key: v.to(device) for key, v in params.items()}
+    return h
+
+
 ANALYTIC_GLITCHES = {
     "sine_gaussian": sine_gaussian,
     "ringdown": ringdown,
@@ -451,6 +547,7 @@ ANALYTIC_GLITCHES = {
     "gaussian_blip": gaussian_blip,
     "antiglitch_glitch": antiglitch_glitch,
     "scattered_light_arch": scattered_light_arch,
+    "fast_scattering": fast_scattering,
 }
 
 

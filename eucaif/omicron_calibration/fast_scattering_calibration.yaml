@@ -1,0 +1,43 @@
+# Omicron and sgnax calibration of fast scattering (fast_scattering, the two-velocity model of Soni et al. 2024, CQG 41,
+# 135015, arXiv:2311.05730; ../../sage/data/noise/ANALYTIC_GLITCHES.md, Section 4.7), read by launch_all.sh. Omicron
+# reports one tile, about one arch, so its ratio should fall with the number of arches: ratio_by_arches.py measures it.
+# The rates and SNR distributions are not used here (make_injections.py draws the SNRs log-uniform).
+
+detectors: [L1]
+sample_rate: 4096.0  # the calibration overrides it with 16384 Hz
+
+classes:
+
+  FastScattering4Hz:   # little microseism: arches of nearly equal height, one every 0.25 s
+    generator: fast_scattering
+    rate: 0.0
+    fringe_frequency: [20.0, 60.0]       # Hz, a choice: 90 % of O3's have Omicron's peak frequency in 24-44 Hz
+    motion_frequency: 2.0                # Hz, O3's
+    microseism_ratio: [0.0, 0.5]         # below the paper's example of a 4 Hz train, 1/2
+    n_arches: [0.0, 1.0, 1.0, 1.0, 1.0, 1.0]   # 2 to 6, equally likely: the real ones show 2-4 (half of them)
+    snr_range: [5.0, 200.0]
+    snr_index: 2.0
+    duration: 3.6
+
+  FastScattering2Hz:   # strong microseism: every second arch is low or gone, one tall arch every 0.5 s
+    generator: fast_scattering
+    rate: 0.0
+    fringe_frequency: [20.0, 60.0]
+    motion_frequency: 2.0
+    microseism_ratio: [1.0, 2.0]         # up to the paper's example of a 2 Hz train, 2
+    n_arches: [0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]   # 4 to 10 half cycles, equally likely: 2-5 tall arches
+    snr_range: [5.0, 200.0]
+    snr_index: 2.0
+    duration: 3.6
+
+  ScatteredLightArch:  # the control, as in sage_v2_calibration.yaml: run 2 gave 0.69 with Omicron, 0.67 with sgnax
+    generator: scattered_light_arch
+    rate: 0.0
+    fringe_frequency: [12.0, 60.0]
+    timeperiod: [1.8, 3.5]
+    n_harmonics: 1
+    n_train: 1
+    harmonic_ratio: 0.6
+    snr_range: [5.0, 200.0]
+    snr_index: 2.4
+    duration: 3.6
