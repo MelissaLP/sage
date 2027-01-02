@@ -131,6 +131,7 @@ dmypy.json
 ## Directories to ignore
 datasets/
 source/baseline/data/psds/
+models/
 
 # Ignore DS store on MAC machines in all directories
 **/.DS_Store
@@ -158,6 +159,7 @@ source/baseline/data/psds/
 *docs/source/autoapi
 .nfs*
 *.npz
+*.pth
 
 # Do not ignore these files
 !requirements.txt
